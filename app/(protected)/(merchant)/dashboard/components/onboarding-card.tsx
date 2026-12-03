@@ -1,10 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ArrowRight, CheckCircle2, Clock, AlertCircle, Rocket, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock, AlertCircle, Rocket } from 'lucide-react';
 import { OnboardingData } from '@/lib/services/user/onboarding';
 import Link from 'next/link';
 
@@ -16,11 +14,9 @@ interface OnboardingCardProps {
 export function OnboardingCard({ onboardingData, loading = false }: OnboardingCardProps) {
   if (loading) {
     return (
-      <Card className="border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10">
-        <CardContent className="p-6">
-          <div className="text-center py-4 text-muted-foreground">Loading...</div>
-        </CardContent>
-      </Card>
+      <div className="rounded-xl border border-slate-200 bg-white px-5 py-6 dark:border-slate-800 dark:bg-card">
+        <div className="py-2 text-center text-sm text-slate-500">Loading...</div>
+      </div>
     );
   }
 
@@ -41,146 +37,101 @@ export function OnboardingCard({ onboardingData, loading = false }: OnboardingCa
   // Show pending approval status
   if (kycStatus === 'agreement_received' || kycStatus === 'pending_for_approval') {
     return (
-      <Card className="border-warning/30 bg-gradient-to-r from-warning/10 via-warning/5 to-warning/10 shadow-sm">
-        <CardContent className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="flex-shrink-0 mt-0.5">
-              <div className="h-12 w-12 rounded-full bg-warning/20 flex items-center justify-center">
-                <Clock className="h-6 w-6 text-warning" />
-              </div>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1 mb-2">
-                <h3 className="text-lg font-semibold text-foreground">
-                  Pending for Admin Approval
-                </h3>
-                <Badge variant="warning" className="text-xs font-medium">
-                  Under Review
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground mb-3">
-                Your onboarding application has been successfully submitted and is currently 
-                under review by our admin team. We will notify you once the review is complete.
+      <div className="flex flex-col gap-4 rounded-xl border border-amber-200/80 bg-amber-50/50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-amber-900/40 dark:bg-amber-950/20">
+        <div className="flex items-start gap-3 sm:items-center">
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+            <Clock className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                Pending admin approval
               </p>
-              <div className="flex items-center gap-3">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  className="gap-2"
-                  asChild
-                >
-                  <Link href="/onboarding">
-                    View Status
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </Button>
-                <span className="text-xs text-muted-foreground">
-                  Status will update automatically
-                </span>
-              </div>
+              <span className="rounded-md border border-amber-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                Under review
+              </span>
             </div>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              Your onboarding is submitted and waiting for review. We&apos;ll notify you when it&apos;s done.
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+        <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-slate-200 bg-white" asChild>
+          <Link href="/onboarding">
+            View status
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </Button>
+      </div>
     );
   }
 
   // Show rejected/declined status
   if (kycStatus === 'rejected' || kycStatus === 'declined') {
     return (
-      <Card className="border-destructive/30 bg-gradient-to-r from-destructive/10 via-destructive/5 to-destructive/10 shadow-sm">
-        <CardContent className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="flex-shrink-0 mt-0.5">
-              <div className="h-12 w-12 rounded-full bg-destructive/20 flex items-center justify-center">
-                <AlertCircle className="h-6 w-6 text-destructive" />
-              </div>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1 mb-2">
-                <h3 className="text-lg font-semibold text-foreground">
-                  Application Requires Attention
-                </h3>
-                <Badge variant="destructive" className="text-xs font-medium">
-                  Action Required
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground mb-3">
-                Your onboarding application has been reviewed. Please contact support for 
-                more information about your application status.
+      <div className="flex flex-col gap-4 rounded-xl border border-red-200/80 bg-red-50/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-red-900/40 dark:bg-red-950/20">
+        <div className="flex items-start gap-3 sm:items-center">
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+            <AlertCircle className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                Application needs attention
               </p>
-              <div className="flex items-center gap-3">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  className="gap-2"
-                  asChild
-                >
-                  <Link href="/onboarding">
-                    View Details
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </Button>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  className="gap-2"
-                  asChild
-                >
-                  <Link href="/support">
-                    Contact Support
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </Button>
-              </div>
+              <span className="rounded-md border border-red-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                Action required
+              </span>
             </div>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              Please review your application status or contact support for next steps.
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5 border-slate-200 bg-white" asChild>
+            <Link href="/onboarding">
+              View details
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5 border-slate-200 bg-white" asChild>
+            <Link href="/support">Contact support</Link>
+          </Button>
+        </div>
+      </div>
     );
   }
 
   // Regular onboarding card (incomplete or in progress)
   return (
-    <Card className="border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10">
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between gap-6">
-          <div className="flex items-center gap-6 flex-1">
-            {!isStarted && (
-              <div className="flex-shrink-0">
-                <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center shadow-lg shadow-primary/20">
-                  <Sparkles className="h-8 w-8 text-primary" />
-                </div>
-              </div>
-            )}
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold text-foreground mb-2">
-                {isStarted ? 'Complete Your Profile Verification' : 'Welcome! Let\'s Get Started'}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {isStarted 
-                  ? 'Continue your onboarding process to complete your profile verification and unlock all features.'
-                  : 'Complete your profile verification to start processing transactions and access all features.'
-                }
-              </p>
-            </div>
-          </div>
-          <div className="flex-shrink-0">
-            <Button 
-              variant="primary" 
-              size="lg"
-              className="gap-2"
-              asChild
-            >
-              <Link href="/onboarding">
-                <Rocket className="h-4 w-4" />
-                {isStarted ? 'Resume Onboarding' : 'Start Onboarding'}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
+    <div className="flex flex-col gap-4 rounded-xl border border-sky-200/80 bg-sky-50/40 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-sky-900/40 dark:bg-sky-950/20">
+      <div className="flex items-start gap-3 sm:items-center">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+          <Rocket className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+            {isStarted ? 'Finish profile verification' : 'Complete your setup'}
+          </p>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            {isStarted
+              ? 'Continue onboarding to unlock full payment features.'
+              : 'Verify your profile to start processing transactions.'}
+          </p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+      <Button
+        variant="primary"
+        size="sm"
+        className="shrink-0 gap-1.5 bg-sky-500 text-white hover:bg-sky-600"
+        asChild
+      >
+        <Link href="/onboarding">
+          {isStarted ? 'Resume' : 'Start'}
+          <ArrowRight className="size-3.5" />
+        </Link>
+      </Button>
+    </div>
   );
 }

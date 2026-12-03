@@ -343,15 +343,22 @@ export default function UserAcquirerAccountsPage() {
         return <div className="text-sm">{(item as any).industryName || '-'}</div>;
       case 'currency':
         return (
-          <Badge className="rounded-lg border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+          <Badge
+            variant="outline"
+            className="rounded-md border-sky-200/80 bg-sky-50/70 font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300"
+          >
             {(item as any).currency || 'N/A'}
           </Badge>
         );
       case 'isPrimary':
         return (
           <Badge
-            variant={item.isPrimary ? 'success' : 'secondary'}
-            className={item.isPrimary ? 'rounded-lg' : 'rounded-lg'}
+            variant="outline"
+            className={
+              item.isPrimary
+                ? 'rounded-md border-sky-200/80 bg-sky-50/80 font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300'
+                : 'rounded-md border-slate-200 bg-slate-50/80 font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300'
+            }
           >
             {item.isPrimary ? 'Primary' : 'Secondary'}
           </Badge>
@@ -359,8 +366,12 @@ export default function UserAcquirerAccountsPage() {
       case 'isActive':
         return (
           <Badge
-            variant={item.isActive ? 'success' : 'secondary'}
-            className="rounded-lg"
+            variant="outline"
+            className={
+              item.isActive
+                ? 'rounded-md border-slate-200 bg-white font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200'
+                : 'rounded-md border-slate-200 bg-slate-50/80 font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-400'
+            }
           >
             {item.isActive ? 'Linked' : 'Paused'}
           </Badge>
