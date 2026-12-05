@@ -1,15 +1,18 @@
 'use client';
 
-import { Fragment, useEffect, useState, useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserCheck } from 'lucide-react';
-import {
-  Toolbar,
-  ToolbarHeading,
-} from '@/layouts/main/components/toolbar';
+import { Loader2 } from 'lucide-react';
 import { Container } from '@/components/common/container';
-import { getOnboardingStatus, OnboardingData, InitializeOnboardingPayload } from '@/lib/services/user/onboarding';
+import {
+  getOnboardingStatus,
+  OnboardingData,
+  InitializeOnboardingPayload,
+  UpdateBasicDetailsPayload,
+  UpdateProcessingDetailsPayload,
+} from '@/lib/services/user/onboarding';
 import { handleApiResponse } from '@/lib/utils/api-response-handler';
+import { toast } from 'sonner';
 import { StepIndicator } from './components/step-indicator';
 import { Step1KycType } from './components/step-1-kyc-type';
 import { Step2BasicDetails } from './components/step-2-basic-details';
@@ -18,89 +21,88 @@ import { Step4Directors } from './components/step-4-directors';
 import { Step5VideoKyc } from './components/step-5-video-kyc';
 import { Step6Agreement } from './components/step-6-agreement';
 import { StepCompleted } from './components/step-completed';
-import {
-  UpdateBasicDetailsPayload,
-  UpdateProcessingDetailsPayload,
-} from '@/lib/services/user/onboarding';
+
+const COMPLETED_STATUSES = [
+  'agreement_received',
+  'rate_assigned',
+  'rate_accepted',
+  'approved',
+];
 
 /**
- * User Onboarding Page
- * 
- * Multi-step onboarding process for user profile verification
+ * Same resume mapping as the old onboarding page (backend profileStep / kycStatus).
+ * profileStep: 0=not started, 1=basic done, 2=processing done, 3=directors done, 4=video done
+ */
+function getResumeUiStep(data: OnboardingData): number {
+  const profileStep = data.user?.profileStep ?? 0;
+  const kycStatus = data.user?.kycStatus;
+  const onboarding = data.onboarding;
+  const signedAgreement = onboarding?.signedAgreement;
+  const type = data.kycType || onboarding?.kycType;
+  const needsDirectorsStep = Boolean(type && type !== 'individual');
+
+  if (!onboarding) return 1;
+  if (
+    COMPLETED_STATUSES.includes(kycStatus) ||
+    (kycStatus === 'pending_for_approval' && signedAgreement)
+  ) {
+    return needsDirectorsStep ? 7 : 6;
+  }
+  if (kycStatus === 'pending_for_approval' && !signedAgreement) {
+    return needsDirectorsStep ? 6 : 5;
+  }
+  if (profileStep === 0) return 1;
+  if (profileStep >= 1 && profileStep < 4) return profileStep + 1;
+  if (profileStep >= 4) return needsDirectorsStep ? 6 : 5;
+  return profileStep + 1;
+}
+
+/**
+ * Merchant onboarding — one stage per view (next/prev), same backend APIs.
  */
 export default function OnboardingPage() {
   const router = useRouter();
   const [onboardingData, setOnboardingData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentStep, setCurrentStep] = useState(1);
-  const [kycType, setKycType] = useState<InitializeOnboardingPayload['kycType'] | null>(null);
+  const [, setKycType] = useState<InitializeOnboardingPayload['kycType'] | null>(null);
 
-  // Determine if directors step should be shown
   const shouldShowDirectorsStep = useMemo(() => {
-    const kycType = onboardingData?.kycType || onboardingData?.onboarding?.kycType;
-    return kycType && kycType !== 'individual';
+    const type = onboardingData?.kycType || onboardingData?.onboarding?.kycType;
+    return Boolean(type && type !== 'individual');
   }, [onboardingData]);
 
-  // Define onboarding steps dynamically based on kycType
+  /** Backend floor — cannot navigate below this (same forward-only concept as old flow). */
+  const lockedStep = useMemo(
+    () => (onboardingData ? getResumeUiStep(onboardingData) : 1),
+    [onboardingData],
+  );
+
   const steps = useMemo(() => {
-    const baseSteps = [
-      {
-        number: 1,
-        title: 'Business Type',
-        subtitle: 'Choose how you operate',
-      },
-      {
-        number: 2,
-        title: 'Profile Basics',
-        subtitle: 'Company and contact details',
-      },
-      {
-        number: 3,
-        title: 'Processing Profile',
-        subtitle: 'How you accept payments',
-      },
+    const base = [
+      { number: 1, title: 'Entity Choice', subtitle: 'Pick how you operate' },
+      { number: 2, title: 'Identity Sheet', subtitle: 'Contacts and documents' },
+      { number: 3, title: 'Payment Profile', subtitle: 'How you take payments' },
     ];
 
-    // Add Directors step for company/partnership
     if (shouldShowDirectorsStep) {
-      baseSteps.push({
-        number: 4,
-        title: 'Leadership',
-        subtitle: 'Directors and documents',
-      });
-      baseSteps.push({
-        number: 5,
-        title: 'Face Check',
-        subtitle: 'Short verification recording',
-      });
-      baseSteps.push({
-        number: 6,
-        title: 'Sign Off',
-        subtitle: 'Review and sign agreement',
-      });
+      base.push(
+        { number: 4, title: 'Key People', subtitle: 'Directors and paperwork' },
+        { number: 5, title: 'Live Verify', subtitle: 'Short video check' },
+        { number: 6, title: 'Final Seal', subtitle: 'Review and sign' },
+        { number: 7, title: 'All Set', subtitle: 'Application received' },
+      );
     } else {
-      baseSteps.push({
-        number: 4,
-        title: 'Face Check',
-        subtitle: 'Short verification recording',
-      });
-      baseSteps.push({
-        number: 5,
-        title: 'Sign Off',
-        subtitle: 'Review and sign agreement',
-      });
+      base.push(
+        { number: 4, title: 'Live Verify', subtitle: 'Short video check' },
+        { number: 5, title: 'Final Seal', subtitle: 'Review and sign' },
+        { number: 6, title: 'All Set', subtitle: 'Application received' },
+      );
     }
 
-    baseSteps.push({
-      number: shouldShowDirectorsStep ? 7 : 6,
-      title: "You're In",
-      subtitle: 'Application submitted',
-    });
-
-    return baseSteps;
+    return base;
   }, [shouldShowDirectorsStep]);
 
-  // Fetch onboarding status on mount
   useEffect(() => {
     const fetchOnboarding = async () => {
       setLoading(true);
@@ -108,58 +110,12 @@ export default function OnboardingPage() {
         const response = await getOnboardingStatus();
         handleApiResponse(response, {
           onSuccess: (data) => {
-            if (data && data.success && data.data) {
-              setOnboardingData(data.data);
-              const profileStep = data.data.user?.profileStep ?? 0;
-              const kycStatus = data.data.user?.kycStatus;
-              const onboarding = data.data.onboarding;
-              const signedAgreement = onboarding?.signedAgreement;
-              const kycType = data.data.kycType || onboarding?.kycType;
-              const needsDirectorsStep = kycType && kycType !== 'individual';
-              
-              // Statuses that indicate onboarding is complete (signed + optionally rates accepted)
-              const completedStatuses = [
-                'agreement_received',
-                'rate_assigned',
-                'rate_accepted',
-                'approved',
-              ];
+            if (!(data && data.success && data.data)) return;
+            setOnboardingData(data.data);
+            setCurrentStep(getResumeUiStep(data.data));
 
-              // If onboarding doesn't exist, start from step 1
-              if (!onboarding) {
-                setCurrentStep(1);
-              }
-              // Show completed step: signed agreement OR any post-agreement status
-              else if (
-                completedStatuses.includes(kycStatus) ||
-                (kycStatus === 'pending_for_approval' && signedAgreement)
-              ) {
-                const finalStep = needsDirectorsStep ? 7 : 6;
-                setCurrentStep(finalStep);
-              } else if (kycStatus === 'pending_for_approval' && !signedAgreement) {
-                // Video KYC done but agreement not signed - show agreement step
-                const agreementStep = needsDirectorsStep ? 6 : 5;
-                setCurrentStep(agreementStep);
-              } else {
-                // Determine current step based on profileStep
-                // profileStep: 0=not started, 1=basic details, 2=processing, 3=directors, 4=video KYC done
-                if (profileStep === 0) {
-                  setCurrentStep(1);
-                } else if (profileStep >= 1 && profileStep < 4) {
-                  setCurrentStep(profileStep + 1);
-                } else if (profileStep >= 4) {
-                  // Video KYC done - show agreement step (5 for individual, 6 for company/partnership)
-                  const agreementStep = needsDirectorsStep ? 6 : 5;
-                  setCurrentStep(agreementStep);
-                } else {
-                  setCurrentStep(profileStep + 1);
-                }
-              }
-
-              // Set kycType if available
-              if (data.data.user?.entityType) {
-                setKycType(data.data.user.entityType as InitializeOnboardingPayload['kycType']);
-              }
+            if (data.data.user?.entityType) {
+              setKycType(data.data.user.entityType as InitializeOnboardingPayload['kycType']);
             }
           },
           onError: (errorMessage) => {
@@ -176,9 +132,17 @@ export default function OnboardingPage() {
     fetchOnboarding();
   }, []);
 
+  const refreshOnboarding = async () => {
+    const response = await getOnboardingStatus();
+    handleApiResponse(response, {
+      onSuccess: (data) => {
+        if (data && data.success && data.data) setOnboardingData(data.data);
+      },
+    });
+  };
+
   const handleKycTypeUpdate = async (data: InitializeOnboardingPayload) => {
     setKycType(data.kycType);
-    // Update onboarding data optimistically
     setOnboardingData((prev) => {
       if (!prev) return prev;
       return {
@@ -194,115 +158,168 @@ export default function OnboardingPage() {
         },
       };
     });
-    // Refresh onboarding data from server to get latest state
     try {
       const response = await getOnboardingStatus();
       handleApiResponse(response, {
         onSuccess: (responseData) => {
           if (responseData && responseData.success && responseData.data) {
             setOnboardingData(responseData.data);
-            // Ensure we're on step 2 after successful update
             setCurrentStep(2);
           }
         },
       });
     } catch (error) {
       console.error('Failed to refresh onboarding data:', error);
-      // Still advance to step 2 even if refresh fails
       setCurrentStep(2);
     }
   };
 
-  const handleBasicDetailsUpdate = (data: UpdateBasicDetailsPayload) => {
-    // Update onboarding data optimistically
-    if (onboardingData) {
-      setOnboardingData({
-        ...onboardingData,
-        user: {
-          ...onboardingData.user,
-          profileStep: 2,
-        },
-      });
-    }
+  const handleBasicDetailsUpdate = (_data: UpdateBasicDetailsPayload) => {
+    if (!onboardingData) return;
+    setOnboardingData({
+      ...onboardingData,
+      user: { ...onboardingData.user, profileStep: 2 },
+    });
   };
 
-  const handleProcessingDetailsUpdate = (data: UpdateProcessingDetailsPayload) => {
-    // Update onboarding data optimistically
-    if (onboardingData) {
-      setOnboardingData({
-        ...onboardingData,
-        user: {
-          ...onboardingData.user,
-          profileStep: 3,
-        },
-      });
-    }
-  };
-
-  const handleDirectorsUpdate = () => {
-    // Refresh onboarding data after directors update
-    // The step progression will be handled by the component
+  const handleProcessingDetailsUpdate = (_data: UpdateProcessingDetailsPayload) => {
+    if (!onboardingData) return;
+    setOnboardingData({
+      ...onboardingData,
+      user: { ...onboardingData.user, profileStep: 3 },
+    });
   };
 
   const handleVideoKycUpdate = async () => {
-    // Refresh onboarding data from server to get latest state
     try {
       const response = await getOnboardingStatus();
       handleApiResponse(response, {
         onSuccess: (responseData) => {
-          if (responseData && responseData.success && responseData.data) {
-            setOnboardingData(responseData.data);
-            // Determine next step based on whether directors step is shown
-            // Recalculate shouldShowDirectorsStep from fresh data
-            const kycType = responseData.data?.kycType || responseData.data?.onboarding?.kycType;
-            const needsDirectorsStep = kycType && kycType !== 'individual';
-            const nextStep = needsDirectorsStep ? 6 : 5; // Agreement step
-            setCurrentStep(nextStep);
-          }
+          if (!(responseData && responseData.success && responseData.data)) return;
+          setOnboardingData(responseData.data);
+          const type =
+            responseData.data?.kycType || responseData.data?.onboarding?.kycType;
+          const needsDirectorsStep = Boolean(type && type !== 'individual');
+          setCurrentStep(needsDirectorsStep ? 6 : 5);
         },
       });
     } catch (error) {
       console.error('Failed to refresh onboarding data:', error);
-      // Still advance to next step even if refresh fails
-      const nextStep = shouldShowDirectorsStep ? 6 : 5;
-      setCurrentStep(nextStep);
+      setCurrentStep(shouldShowDirectorsStep ? 6 : 5);
     }
-  };
-
-  const handleAgreementUpdate = () => {
-    // Refresh onboarding data after agreement update
-    // The step progression will be handled by the component
   };
 
   const handleNext = () => {
-    if (currentStep < steps.length) {
-      setCurrentStep(currentStep + 1);
-    }
+    if (currentStep < steps.length) setCurrentStep(currentStep + 1);
   };
 
   const handleBack = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-    } else {
+    // Step 1 Previous → leave flow (same as old)
+    if (currentStep <= 1) {
       router.push('/dashboard');
+      return;
     }
+    // Do not go behind backend progress (profileStep / kycStatus) — same concept as old resume lock
+    if (currentStep <= lockedStep) {
+      toast.message('This stage is already saved. Continue forward from here.');
+      return;
+    }
+    setCurrentStep(currentStep - 1);
+  };
+
+  const renderStage = () => {
+    if (!onboardingData && currentStep !== 1) {
+      return (
+        <div className="rounded-xl border border-slate-200 bg-white py-14 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-card">
+          Preparing this stage...
+        </div>
+      );
+    }
+
+    if (currentStep === 1) {
+      return (
+        <Step1KycType onNext={handleNext} onBack={handleBack} onUpdate={handleKycTypeUpdate} />
+      );
+    }
+    if (!onboardingData) return null;
+
+    if (currentStep === 2) {
+      return (
+        <Step2BasicDetails
+          onboardingData={onboardingData}
+          onNext={handleNext}
+          onBack={handleBack}
+          onUpdate={handleBasicDetailsUpdate}
+        />
+      );
+    }
+    if (currentStep === 3) {
+      return (
+        <Step3ProcessingDetails
+          onboardingData={onboardingData}
+          onNext={handleNext}
+          onBack={handleBack}
+          onUpdate={handleProcessingDetailsUpdate}
+        />
+      );
+    }
+    if (currentStep === 4 && shouldShowDirectorsStep) {
+      return (
+        <Step4Directors
+          onboardingData={onboardingData}
+          onNext={handleNext}
+          onBack={handleBack}
+          onUpdate={() => undefined}
+        />
+      );
+    }
+    if (
+      (currentStep === 4 && !shouldShowDirectorsStep) ||
+      (currentStep === 5 && shouldShowDirectorsStep)
+    ) {
+      return (
+        <Step5VideoKyc
+          onboardingData={onboardingData}
+          onNext={handleNext}
+          onBack={handleBack}
+          onUpdate={handleVideoKycUpdate}
+        />
+      );
+    }
+    if (
+      (currentStep === 5 && !shouldShowDirectorsStep) ||
+      (currentStep === 6 && shouldShowDirectorsStep)
+    ) {
+      return (
+        <Step6Agreement
+          onboardingData={onboardingData}
+          onNext={handleNext}
+          onBack={handleBack}
+          onUpdate={() => undefined}
+        />
+      );
+    }
+    if (
+      (currentStep === 6 && !shouldShowDirectorsStep) ||
+      (currentStep === 7 && shouldShowDirectorsStep)
+    ) {
+      return <StepCompleted onboardingData={onboardingData} onRefresh={refreshOnboarding} />;
+    }
+
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white py-14 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-card">
+        Stage {currentStep} is not available.
+      </div>
+    );
   };
 
   if (loading) {
     return (
       <Fragment>
         <Container>
-          <Toolbar>
-            <ToolbarHeading
-              title="Merchant Setup"
-              description="Finish verification so you can go live with payments"
-              icon={UserCheck}
-            />
-          </Toolbar>
-        </Container>
-        <Container>
-          <div className="rounded-2xl border border-sky-100 bg-sky-50/40 py-12 text-center text-muted-foreground dark:border-sky-900/40 dark:bg-sky-950/20">
-            Loading setup...
+          <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500">
+            <Loader2 className="size-4 animate-spin text-sky-500" />
+            Loading verification...
           </div>
         </Container>
       </Fragment>
@@ -312,133 +329,27 @@ export default function OnboardingPage() {
   return (
     <Fragment>
       <Container>
-        <Toolbar>
-          <ToolbarHeading
-            title="Merchant Setup"
-            description="Finish verification so you can go live with payments"
-            icon={UserCheck}
-          />
-        </Toolbar>
-      </Container>
-
-      <Container>
-        <div className="relative mb-6 overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_55%,#e0f2fe_100%)] p-4 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_55%,#082f49_100%)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700/80 dark:text-sky-300/80">
-            Onboarding desk
+        <div className="mb-4 overflow-hidden rounded-2xl border border-sky-100 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_52%,#ecfeff_100%)] px-5 py-5 dark:border-sky-900/40 dark:bg-[linear-gradient(135deg,#0c1929_0%,#0f172a_55%,#083344_100%)]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-300">
+            Verification
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Complete each step once — your progress is saved as you move forward.
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-800 dark:text-slate-50">
+            Account Activation
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+            Complete one stage at a time. Progress saves as you move next or previous.
           </p>
         </div>
+      </Container>
 
-        <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
-          <div className="lg:col-span-1 lg:sticky lg:top-24 lg:self-start">
-            <StepIndicator steps={steps} currentStep={currentStep} />
-          </div>
-
-          <div className="lg:col-span-2">
-            {currentStep === 1 && (
-              <Step1KycType
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleKycTypeUpdate}
-              />
-            )}
-            {currentStep === 2 && onboardingData && (
-              <Step2BasicDetails
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleBasicDetailsUpdate}
-              />
-            )}
-            {currentStep === 3 && onboardingData && (
-              <Step3ProcessingDetails
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleProcessingDetailsUpdate}
-              />
-            )}
-            {currentStep === 4 && onboardingData && shouldShowDirectorsStep && (
-              <Step4Directors
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleDirectorsUpdate}
-              />
-            )}
-            {currentStep === 4 && onboardingData && !shouldShowDirectorsStep && (
-              <Step5VideoKyc
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleVideoKycUpdate}
-              />
-            )}
-            {currentStep === 5 && onboardingData && shouldShowDirectorsStep && (
-              <Step5VideoKyc
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleVideoKycUpdate}
-              />
-            )}
-            {currentStep === 5 && onboardingData && !shouldShowDirectorsStep && (
-              <Step6Agreement
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleAgreementUpdate}
-              />
-            )}
-            {currentStep === 6 && onboardingData && shouldShowDirectorsStep && (
-              <Step6Agreement
-                onboardingData={onboardingData}
-                onNext={handleNext}
-                onBack={handleBack}
-                onUpdate={handleAgreementUpdate}
-              />
-            )}
-            {currentStep === 6 && !shouldShowDirectorsStep && (
-              <StepCompleted
-                onboardingData={onboardingData}
-                onRefresh={async () => {
-                  const response = await getOnboardingStatus();
-                  handleApiResponse(response, {
-                    onSuccess: (data) => {
-                      if (data && data.success && data.data) {
-                        setOnboardingData(data.data);
-                      }
-                    },
-                  });
-                }}
-              />
-            )}
-            {currentStep === 7 && shouldShowDirectorsStep && (
-              <StepCompleted
-                onboardingData={onboardingData}
-                onRefresh={async () => {
-                  const response = await getOnboardingStatus();
-                  handleApiResponse(response, {
-                    onSuccess: (data) => {
-                      if (data && data.success && data.data) {
-                        setOnboardingData(data.data);
-                      }
-                    },
-                  });
-                }}
-              />
-            )}
-            {currentStep > 7 && (
-              <div className="rounded-2xl border border-sky-100 bg-sky-50/40 py-12 text-center text-muted-foreground dark:border-sky-900/40 dark:bg-sky-950/20">
-                Step {currentStep} - Coming soon
-              </div>
-            )}
+      <Container className="pb-8">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <StepIndicator steps={steps} currentStep={currentStep} />
+          <div key={currentStep} className="animate-in fade-in-0 slide-in-from-right-2 duration-200">
+            {renderStage()}
           </div>
         </div>
       </Container>
     </Fragment>
   );
 }
-

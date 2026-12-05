@@ -37,20 +37,20 @@ interface Step1KycTypeProps {
 const kycTypeOptions = [
   {
     value: 'individual' as const,
-    label: 'Individual',
-    description: 'For personal accounts and sole proprietors',
+    label: 'Solo Operator',
+    description: 'Personal accounts and sole proprietors',
     icon: User,
   },
   {
     value: 'company' as const,
-    label: 'Company',
-    description: 'For registered business entities',
+    label: 'Registered Firm',
+    description: 'Incorporated companies and LLCs',
     icon: Building2,
   },
   {
     value: 'partnership' as const,
-    label: 'Partnership',
-    description: 'For partnership businesses',
+    label: 'Joint Venture',
+    description: 'Partnerships with multiple owners',
     icon: Users,
   },
 ];
@@ -96,10 +96,10 @@ export function Step1KycType({ onNext, onBack, onUpdate }: Step1KycTypeProps) {
   };
 
   return (
-    <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
-      <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-        <CardTitle>Business Type</CardTitle>
-        <CardDescription>Choose the structure that matches your business</CardDescription>
+    <Card className="rounded-xl border-sky-100 shadow-[0_10px_28px_-20px_rgba(14,165,233,0.4)] dark:border-sky-900/40">
+      <CardHeader className="border-b border-sky-50 bg-sky-50/50 dark:border-sky-900/40 dark:bg-sky-950/20">
+        <CardTitle className="text-slate-800 dark:text-slate-50">Entity Choice</CardTitle>
+        <CardDescription>Select the structure that matches how you operate</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -182,18 +182,18 @@ export function Step1KycType({ onNext, onBack, onUpdate }: Step1KycTypeProps) {
               )}
             />
 
-            <div className="flex justify-between pt-4">
-              <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-xl">
+            <div className="flex justify-between gap-3 border-t border-sky-50 pt-4 dark:border-sky-900/40">
+              <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-lg border-slate-200">
                 <ChevronLeft className="h-4 w-4" />
-                Back
+                Previous
               </Button>
               <Button
                 type="submit"
                 variant="primary"
                 disabled={isSubmitting || !form.watch('kycType')}
-                className="gap-2 rounded-xl shadow-sm shadow-sky-500/20"
+                className="gap-2 rounded-lg bg-sky-500 text-white hover:bg-sky-600"
               >
-                {isSubmitting ? 'Starting...' : 'Continue'}
+                {isSubmitting ? 'Saving...' : 'Next'}
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

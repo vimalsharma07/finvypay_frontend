@@ -270,7 +270,7 @@ export function Step4Directors({ onboardingData, onNext, onBack, onUpdate }: Ste
         <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <CardTitle>Leadership</CardTitle>
+              <CardTitle className="text-slate-800 dark:text-slate-50">Key People</CardTitle>
               <CardDescription>
                 Add directors and upload their required documents
               </CardDescription>
@@ -294,9 +294,9 @@ export function Step4Directors({ onboardingData, onNext, onBack, onUpdate }: Ste
                 <p className="text-sm">Click Add Director to get started.</p>
               </div>
               <div className="flex justify-start border-t border-sky-100 pt-4 dark:border-sky-900/40">
-                <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-xl">
+                <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-lg border-slate-200">
                   <ChevronLeft className="h-4 w-4" />
-                  Back
+                  Previous
                 </Button>
               </div>
             </div>
@@ -331,7 +331,7 @@ export function Step4Directors({ onboardingData, onNext, onBack, onUpdate }: Ste
                 disabled={!allDirectorsHaveDocuments}
                 className="gap-2 rounded-xl shadow-sm shadow-sky-500/20"
               >
-                Continue
+                Next
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

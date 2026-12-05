@@ -206,7 +206,7 @@ export function Step6Agreement({ onboardingData, onNext, onBack, onUpdate }: Ste
   return (
     <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
       <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-        <CardTitle>Sign Off</CardTitle>
+        <CardTitle className="text-slate-800 dark:text-slate-50">Final Seal</CardTitle>
         <CardDescription>
           Review the agreement and add your signature to finish setup
         </CardDescription>
@@ -278,9 +278,9 @@ export function Step6Agreement({ onboardingData, onNext, onBack, onUpdate }: Ste
           </div>
 
           <div className="flex justify-between border-t border-sky-100 pt-4 dark:border-sky-900/40">
-            <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-xl">
+            <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-lg border-slate-200">
               <ChevronLeft className="h-4 w-4" />
-              Back
+              Previous
             </Button>
             <Button 
               type="button" 
@@ -289,7 +289,7 @@ export function Step6Agreement({ onboardingData, onNext, onBack, onUpdate }: Ste
               disabled={!isSignatureUploaded || isUploading}
               className="gap-2 rounded-xl shadow-sm shadow-sky-500/20"
             >
-              Continue
+              Next
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
