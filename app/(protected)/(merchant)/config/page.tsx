@@ -1,14 +1,53 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
-import { KeyRound, ShieldCheck, LockKeyhole, Webhook } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { FlaskConical, Shield, LockKeyhole, Webhook, Loader2 } from 'lucide-react';
 import { Container } from '@/components/common/container';
-import { Toolbar, ToolbarHeading } from '@/layouts/main/components/toolbar';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Code } from '@/components/ui/code';
 import { handleApiResponse } from '@/lib/utils/api-response-handler';
 import { getApiCredentials, type ApiCredentialsData } from '@/lib/services/user/api-credentials';
 import { toast } from 'sonner';
+import type { LucideIcon } from 'lucide-react';
+
+type CredentialKey = keyof ApiCredentialsData;
+
+/** Frontend display names only — API field keys stay the same */
+const CREDENTIAL_META: Record<
+  CredentialKey,
+  { label: string; hint: string; icon: LucideIcon; tone: string }
+> = {
+  testSecretKey: {
+    label: 'Sandbox Token',
+    hint: 'For test and sandbox calls only.',
+    icon: FlaskConical,
+    tone: 'bg-sky-50 text-sky-600 ring-sky-100 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900/50',
+  },
+  liveSecretKey: {
+    label: 'Production Token',
+    hint: 'Use only in live environments. Keep private.',
+    icon: Shield,
+    tone: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-900/50 dark:text-slate-300 dark:ring-slate-700',
+  },
+  encryptionKey: {
+    label: 'Cipher Key',
+    hint: 'Encrypt sensitive payload fields.',
+    icon: LockKeyhole,
+    tone: 'bg-cyan-50 text-cyan-600 ring-cyan-100 dark:bg-cyan-950/30 dark:text-cyan-300 dark:ring-cyan-900/40',
+  },
+  webhookHash: {
+    label: 'Callback Signature',
+    hint: 'Verify inbound webhook payloads.',
+    icon: Webhook,
+    tone: 'bg-violet-50 text-violet-600 ring-violet-100 dark:bg-violet-950/30 dark:text-violet-300 dark:ring-violet-900/40',
+  },
+};
+
+const CREDENTIAL_ORDER: CredentialKey[] = [
+  'testSecretKey',
+  'liveSecretKey',
+  'encryptionKey',
+  'webhookHash',
+];
 
 export default function UserConfigPage() {
   const [credentials, setCredentials] = useState<ApiCredentialsData | null>(null);
@@ -44,105 +83,72 @@ export default function UserConfigPage() {
     fetchCredentials();
   }, []);
 
+  const items = useMemo(() => {
+    if (!credentials) return [];
+    return CREDENTIAL_ORDER.map((key) => ({
+      key,
+      value: credentials[key],
+      ...CREDENTIAL_META[key],
+    }));
+  }, [credentials]);
+
   return (
     <Fragment>
       <Container>
-        <Toolbar>
-          <ToolbarHeading
-            title="Preferences"
-            description="API keys, encryption, and webhook hash for your integrations"
-            icon={KeyRound}
-          />
-        </Toolbar>
+        <div className="mb-1 overflow-hidden rounded-2xl border border-sky-100 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_50%,#ecfeff_100%)] px-5 py-5 dark:border-sky-900/40 dark:bg-[linear-gradient(135deg,#0c1929_0%,#0f172a_55%,#083344_100%)]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-300">
+            Developer tools
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-800 dark:text-slate-50">
+            API Credentials
+          </h1>
+          <p className="mt-1 max-w-xl text-sm text-slate-500 dark:text-slate-400">
+            Tokens and signatures for connecting your systems.
+          </p>
+        </div>
       </Container>
 
-      <Container>
-        <div className="relative mb-4 overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_55%,#e0f2fe_100%)] p-4 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_55%,#082f49_100%)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700/80 dark:text-sky-300/80">
-            Workspace
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Keep keys private — use test credentials in sandbox and live keys only in production.
-          </p>
+      <Container className="pt-4">
+        <div className="mb-4 rounded-xl border border-cyan-100 bg-cyan-50/60 px-4 py-3 text-sm text-cyan-800 dark:border-cyan-900/40 dark:bg-cyan-950/20 dark:text-cyan-200">
+          Keep secrets private. Use sandbox tokens in test, production tokens only in live.
         </div>
 
         {loading ? (
-          <div className="rounded-2xl border border-sky-100 bg-sky-50/40 py-10 text-center text-muted-foreground dark:border-sky-900/40 dark:bg-sky-950/20">
-            Loading configuration...
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-16 text-sm text-slate-500 dark:border-slate-800 dark:bg-card">
+            <Loader2 className="size-4 animate-spin text-sky-500" />
+            Loading config...
           </div>
         ) : !credentials ? (
-          <div className="rounded-2xl border border-sky-100 bg-sky-50/40 py-10 text-center text-muted-foreground dark:border-sky-900/40 dark:bg-sky-950/20">
+          <div className="rounded-xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-card">
             No configuration data available.
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
-              <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-                <CardTitle className="flex items-center gap-2">
-                  <KeyRound className="h-5 w-5 text-primary" />
-                  Test Secret Key
-                </CardTitle>
-                <CardDescription>
-                  Use this key for sandbox and testing environments.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Code showCopyButton copyText={credentials.testSecretKey} className="w-full">
-                  {credentials.testSecretKey}
-                </Code>
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
-              <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-primary" />
-                  Live Secret Key
-                </CardTitle>
-                <CardDescription>
-                  Use this key only in production environments. Keep it secure.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Code showCopyButton copyText={credentials.liveSecretKey} className="w-full">
-                  {credentials.liveSecretKey}
-                </Code>
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
-              <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-                <CardTitle className="flex items-center gap-2">
-                  <LockKeyhole className="h-5 w-5 text-primary" />
-                  Encryption Key
-                </CardTitle>
-                <CardDescription>
-                  Use this key to encrypt sensitive fields in your integration.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Code showCopyButton copyText={credentials.encryptionKey} className="w-full">
-                  {credentials.encryptionKey}
-                </Code>
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
-              <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-                <CardTitle className="flex items-center gap-2">
-                  <Webhook className="h-5 w-5 text-primary" />
-                  Webhook Hash
-                </CardTitle>
-                <CardDescription>
-                  Validate webhook payloads using this hash.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Code showCopyButton copyText={credentials.webhookHash} className="w-full">
-                  {credentials.webhookHash}
-                </Code>
-              </CardContent>
-            </Card>
+          <div className="overflow-hidden rounded-xl border border-sky-100 bg-white shadow-[0_10px_30px_-20px_rgba(14,165,233,0.45)] dark:border-sky-900/40 dark:bg-card">
+            <ul className="divide-y divide-sky-50 dark:divide-slate-800">
+              {items.map(({ key, value, label, hint, icon: Icon, tone }) => (
+                <li
+                  key={key}
+                  className="border-l-2 border-l-transparent px-4 py-4 transition-colors hover:border-l-sky-300 hover:bg-sky-50/40 sm:px-5 dark:hover:bg-sky-950/20"
+                >
+                  <div className="mb-2.5 flex items-start gap-3">
+                    <span
+                      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 ${tone}`}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        {label}
+                      </p>
+                      <p className="text-[12px] text-slate-500">{hint}</p>
+                    </div>
+                  </div>
+                  <Code showCopyButton copyText={value} className="w-full">
+                    {value}
+                  </Code>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </Container>
