@@ -276,23 +276,15 @@ export function TransactionsPageContent({ filterOpen: externalFilterOpen, setFil
 
   return (
     <Fragment>
-      <Container>
-        <div className="relative mb-4 overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_50%,#e0f2fe_100%)] p-4 sm:p-5 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_55%,#082f49_100%)]">
-          <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-sky-400/20 blur-3xl" />
-          <div className="relative flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700/80 dark:text-sky-300/80">
-                Production money flow
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Live payments with status, amount, and connector detail at a glance.
-              </p>
-            </div>
-            <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-sm font-medium text-emerald-700 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              Live
-            </div>
-          </div>
+      <Container className="pt-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50/50 px-4 py-3 dark:border-sky-900/40 dark:bg-sky-950/20">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Production payments for your active profile.
+          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+            <span className="size-1.5 rounded-full bg-sky-400" />
+            Live feed
+          </span>
         </div>
 
         <DataGrid
@@ -308,7 +300,7 @@ export function TransactionsPageContent({ filterOpen: externalFilterOpen, setFil
                 <SearchInput
                   value={searchQuery}
                   onChange={setSearchQuery}
-                  placeholder="Search live activity..."
+                  placeholder="Search customer, email, or reference..."
                 />
               </CardHeading>
             </CardHeader>
