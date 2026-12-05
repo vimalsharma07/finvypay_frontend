@@ -2,9 +2,17 @@ import { http } from '@/lib/api';
 
 /**
  * GET https://{API}/api/production/status/{transactionId}
- * Uses absolute URL so the request hits the backend (paths like /api/production/... are otherwise treated as internal Next routes).
+ * Response: { success, status, orderReference, transactionId }
+ * Absolute URL so /api/production/... hits the backend (not a Next route).
  */
-export async function getProductionPaymentStatus(transactionId: string): Promise<any> {
+export async function getProductionPaymentStatus(transactionId: string): Promise<{
+  success?: boolean;
+  status?: string;
+  orderReference?: string;
+  transactionId?: string;
+  message?: string;
+  [key: string]: unknown;
+}> {
   const base = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
   if (!base) {
     throw new Error('NEXT_PUBLIC_API_URL is not configured');
