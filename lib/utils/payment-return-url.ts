@@ -1,6 +1,6 @@
 /**
  * Payment return URL for transaction APIs (production/card, sandbox/card).
- * Used as returnUrl in payload so the gateway redirects back to the app.
+ * Sent as redirectUrl in the S2S payload so the gateway redirects back to the app.
  */
 
 const PAYMENT_STATUS_PATH = '/payment/status';

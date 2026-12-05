@@ -1,8 +1,7 @@
 'use client';
 
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Shield, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Shield, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 interface TwoFaBannerProps {
@@ -15,43 +14,26 @@ export function TwoFaBanner({ show = true }: TwoFaBannerProps) {
   }
 
   return (
-    <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10 shadow-md shadow-primary/10 hover:shadow-lg hover:shadow-primary/20 transition-all duration-300">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-2xl" />
-      <CardContent className="relative z-10 p-6">
-        <div className="flex items-center justify-between gap-6">
-          <div className="flex items-center gap-6 flex-1">
-            <div className="flex-shrink-0">
-              <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center shadow-lg shadow-primary/20">
-                <Shield className="h-8 w-8 text-primary" />
-              </div>
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold text-foreground mb-2">
-                Enhance Your Account Security
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Enable two-factor authentication to add an extra layer of protection to your account.
-                Keep your account secure and protect your sensitive information from unauthorized access.
-              </p>
-            </div>
-          </div>
-          <div className="flex-shrink-0">
-            <Button
-              variant="primary"
-              size="lg"
-              className="gap-2"
-              asChild
-            >
-              <Link href="/profile">
-                <ShieldCheck className="h-4 w-4" />
-                Enable 2FA
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
+    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-slate-800 dark:bg-card">
+      <div className="flex items-start gap-3 sm:items-center">
+        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <Shield className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+            Secure your account
+          </p>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            Turn on two-factor authentication for an extra layer of protection.
+          </p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+      <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-slate-200" asChild>
+        <Link href="/profile">
+          Enable 2FA
+          <ArrowRight className="size-3.5" />
+        </Link>
+      </Button>
+    </div>
   );
 }
-

@@ -47,12 +47,19 @@ export function PaymentStatusContent() {
   const [message, setMessage] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [currency, setCurrency] = useState<string>('');
+  const [orderReference, setOrderReference] = useState<string>('');
 
   const transactionId = useMemo(() => resolveTransactionId(searchParams), [searchParams]);
   const queryStatus = (searchParams.get('status') || '').toLowerCase();
 
   useEffect(() => {
     const run = async () => {
+      const queryOrderRef =
+        searchParams.get('orderReference')?.trim() ||
+        searchParams.get('orderId')?.trim() ||
+        '';
+      if (queryOrderRef) setOrderReference(queryOrderRef);
+
       if (!transactionId) {
         if (queryStatus === 'failed') {
           setDisplay('failed');
@@ -63,7 +70,7 @@ export function PaymentStatusContent() {
           setDisplay('success');
           setMessage('Payment completed.');
           const a = searchParams.get('amount') || '';
-          const c = (searchParams.get('currency') || '').toUpperCase();
+          const c = (searchParams.get('currency') || searchParams.get('currencyCode') || '').toUpperCase();
           if (a) setAmount(a);
           if (c) setCurrency(c);
           return;
@@ -75,6 +82,7 @@ export function PaymentStatusContent() {
 
       setDisplay('loading');
       try {
+        // Response: { success, status, orderReference, transactionId }
         const res = await getProductionPaymentStatus(transactionId);
         const inferred = inferSuccessFromStatusResponse(res);
         const msg =
@@ -84,11 +92,25 @@ export function PaymentStatusContent() {
           '';
 
         const amt = res?.data?.amount ?? res?.amount ?? searchParams.get('amount') ?? '';
-        const cur =
-          (res?.data?.currency ?? res?.currency ?? searchParams.get('currency') ?? '').toString().toUpperCase();
+        const cur = (
+          res?.data?.currencyCode ??
+          res?.currencyCode ??
+          res?.data?.currency ??
+          res?.currency ??
+          searchParams.get('currency') ??
+          searchParams.get('currencyCode') ??
+          ''
+        )
+          .toString()
+          .toUpperCase();
+        const orderRef =
+          res?.orderReference ??
+          res?.data?.orderReference ??
+          queryOrderRef;
 
         if (amt) setAmount(String(amt));
         if (cur) setCurrency(cur);
+        if (orderRef) setOrderReference(String(orderRef));
 
         if (inferred === true) {
           setDisplay('success');
@@ -181,6 +203,12 @@ export function PaymentStatusContent() {
               <p className="text-xs text-muted-foreground">
                 Transaction ID:{' '}
                 <span className="font-mono font-medium text-foreground">{transactionId}</span>
+              </p>
+            ) : null}
+            {orderReference ? (
+              <p className="text-xs text-muted-foreground">
+                Order reference:{' '}
+                <span className="font-mono font-medium text-foreground">{orderReference}</span>
               </p>
             ) : null}
             {amount || currency ? (

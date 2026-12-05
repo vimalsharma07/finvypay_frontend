@@ -81,7 +81,7 @@ export function StepCompleted({ onboardingData, onRefresh }: StepCompletedProps)
     return (
       <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
         <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-          <CardTitle>You&apos;re in</CardTitle>
+          <CardTitle className="text-slate-800 dark:text-slate-50">All Set</CardTitle>
           <CardDescription>
             Your application is with our review team
           </CardDescription>
@@ -207,7 +207,7 @@ export function StepCompleted({ onboardingData, onRefresh }: StepCompletedProps)
   return (
     <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
       <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-        <CardTitle>You&apos;re in</CardTitle>
+        <CardTitle className="text-slate-800 dark:text-slate-50">All Set</CardTitle>
         <CardDescription>
           All setup steps are complete
         </CardDescription>

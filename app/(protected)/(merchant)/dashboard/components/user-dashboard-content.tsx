@@ -3,16 +3,11 @@
 import { Fragment, useEffect, useState, useMemo } from 'react';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { DateRange } from 'react-day-picker';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   TrendingDown,
-  DollarSign,
   CreditCard,
-  AlertCircle,
   CheckCircle2,
-  Clock,
   Shield,
   Ticket,
   XCircle,
@@ -287,14 +282,112 @@ export function UserDashboardContent({ dateRange: dateRangeProp }: UserDashboard
     };
   }, [dashboardData]);
 
-  // Transaction distribution horizontal bar chart options
-  const transactionDistributionChartOptions = useMemo(() => {
+  // Soft donut — outcome mix
+  const outcomeDonutOptions = useMemo(() => {
     if (!transactionChartData) return {};
 
-    const total = transactionChartData.distribution.series.reduce((a: number, b: number) => a + b, 0);
-    const percentages = transactionChartData.distribution.series.map((val: number) => 
-      total > 0 ? parseFloat(((val / total) * 100).toFixed(1)) : 0
-    );
+    return {
+      chart: {
+        type: 'donut' as const,
+        toolbar: { show: false },
+        fontFamily: 'inherit',
+      },
+      labels: transactionChartData.distribution.labels,
+      colors: ['#7DD3FC', '#CBD5E1', '#FCD34D', '#BAE6FD'],
+      legend: {
+        show: true,
+        position: 'bottom' as const,
+        fontSize: '12px',
+        markers: { size: 8 },
+        itemMargin: { horizontal: 10, vertical: 4 },
+      },
+      dataLabels: { enabled: false },
+      stroke: { width: 3, colors: ['#fff'] },
+      plotOptions: {
+        pie: {
+          donut: {
+            size: '72%',
+            labels: {
+              show: true,
+              name: {
+                show: true,
+                fontSize: '12px',
+                color: '#64748b',
+                offsetY: -4,
+              },
+              value: {
+                show: true,
+                fontSize: '22px',
+                fontWeight: 600,
+                color: '#0f172a',
+                formatter: (val: string) => Number(val).toLocaleString(),
+              },
+              total: {
+                show: true,
+                label: 'Total',
+                fontSize: '12px',
+                color: '#94a3b8',
+                formatter: () =>
+                  transactionChartData.distribution.series
+                    .reduce((a: number, b: number) => a + b, 0)
+                    .toLocaleString(),
+              },
+            },
+          },
+        },
+      },
+      tooltip: {
+        enabled: true,
+        y: {
+          formatter: (val: number) => val.toLocaleString(),
+        },
+        theme: 'light',
+      },
+    };
+  }, [transactionChartData]);
+
+  // Soft radial — success health
+  const successRadialOptions = useMemo(() => {
+    return {
+      chart: {
+        type: 'radialBar' as const,
+        toolbar: { show: false },
+        fontFamily: 'inherit',
+      },
+      colors: ['#38BDF8'],
+      plotOptions: {
+        radialBar: {
+          hollow: { size: '68%' },
+          track: {
+            background: '#E0F2FE',
+            strokeWidth: '100%',
+          },
+          dataLabels: {
+            name: {
+              show: true,
+              fontSize: '12px',
+              color: '#64748b',
+              offsetY: 18,
+            },
+            value: {
+              show: true,
+              fontSize: '28px',
+              fontWeight: 600,
+              color: '#0f172a',
+              offsetY: -12,
+              formatter: (val: number) => `${val.toFixed(1)}%`,
+            },
+          },
+        },
+      },
+      labels: ['Success rate'],
+      stroke: { lineCap: 'round' as const },
+    };
+  }, []);
+
+  // Soft columns — daily volume
+  const volumeColumnOptions = useMemo(() => {
+    if (!transactionVolumeTrendData) return {};
 
     return {
       chart: {
@@ -304,215 +397,121 @@ export function UserDashboardContent({ dateRange: dateRangeProp }: UserDashboard
       },
       plotOptions: {
         bar: {
-          horizontal: true,
-          columnWidth: '75%',
-          borderRadius: 6,
-          borderRadiusApplication: 'end' as const,
-          distributed: true,
+          borderRadius: 8,
+          columnWidth: '48%',
+          distributed: false,
         },
       },
-      dataLabels: {
-        enabled: true,
-        formatter: (val: number, { dataPointIndex }: any) => {
-          const count = transactionChartData.distribution.series[dataPointIndex];
-          const percentage = percentages[dataPointIndex];
-          return `${count.toLocaleString()} (${percentage}%)`;
-        },
-        style: {
-          fontSize: '12px',
-          fontWeight: 600,
-          colors: ['#fff'],
-        },
-        offsetX: 10,
-        dropShadow: {
-          enabled: true,
-          top: 1,
-          left: 1,
-          blur: 2,
-          opacity: 0.3,
-        },
-      },
-      xaxis: {
-        categories: transactionChartData.distribution.labels,
-        labels: {
-          style: {
-            fontSize: '13px',
-            fontWeight: 500,
-          },
-        },
-        axisBorder: {
-          show: false,
-        },
-        axisTicks: {
-          show: false,
-        },
-      },
-      yaxis: {
-        labels: {
-          style: {
-            fontSize: '13px',
-            fontWeight: 500,
-          },
-        },
-        axisBorder: {
-          show: false,
-        },
-        axisTicks: {
-          show: false,
-        },
-      },
-      colors: ['#10b981', '#ef4444', '#f59e0b', '#3b82f6'],
-      legend: {
-        show: false,
-      },
-      tooltip: {
-        enabled: true,
-        y: {
-          formatter: (val: number, { dataPointIndex }: any) => {
-            const count = transactionChartData.distribution.series[dataPointIndex];
-            const percentage = percentages[dataPointIndex];
-            const label = transactionChartData.distribution.labels[dataPointIndex];
-            return `${label}: ${count.toLocaleString()} (${percentage}%)`;
-          },
-        },
-        style: {
-          fontSize: '13px',
-        },
-        theme: 'dark',
-      },
-      grid: {
-        borderColor: 'var(--color-border)',
-        strokeDashArray: 4,
-        xaxis: {
-          lines: {
-            show: true,
-          },
-        },
-        yaxis: {
-          lines: {
-            show: false,
-          },
-        },
-        padding: {
-          top: 0,
-          right: 10,
-          bottom: 0,
-          left: 0,
-        },
-      },
+      dataLabels: { enabled: false },
+      colors: ['#38BDF8'],
       fill: {
-        opacity: 0.9,
         type: 'gradient',
         gradient: {
           shade: 'light',
-          type: 'horizontal',
-          shadeIntensity: 0.3,
-          gradientToColors: undefined,
-          inverseColors: false,
-          opacityFrom: 0.9,
-          opacityTo: 0.7,
-          stops: [0, 50, 100],
+          type: 'vertical',
+          shadeIntensity: 0.2,
+          opacityFrom: 0.95,
+          opacityTo: 0.55,
+          stops: [0, 100],
         },
-      },
-    };
-  }, [transactionChartData]);
-
-  // Combined transaction volume & count trend (dual-axis chart)
-  const transactionTrendChartOptions = useMemo(() => {
-    if (!transactionVolumeTrendData) return {};
-
-    return {
-      chart: {
-        type: 'line' as const,
-        toolbar: { show: false },
-        fontFamily: 'inherit',
-        zoom: { enabled: false },
-      },
-      dataLabels: { enabled: false },
-      stroke: {
-        curve: 'smooth' as const,
-        width: 3,
-      },
-      markers: {
-        size: 4,
-        hover: { size: 6 },
       },
       xaxis: {
         categories: transactionVolumeTrendData.dates,
         labels: {
-          style: { fontSize: '12px' },
-          rotate: -45,
+          style: { fontSize: '11px', colors: '#94a3b8' },
+          rotate: -35,
           rotateAlways: false,
         },
         axisBorder: { show: false },
         axisTicks: { show: false },
       },
-      yaxis: [
-        {
-          title: { text: 'Volume (USD)', style: { fontSize: '12px' } },
-          labels: {
-            formatter: (val: number) => `$${val.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`,
-            style: { fontSize: '12px' },
-          },
-          axisBorder: { show: false },
-          axisTicks: { show: false },
+      yaxis: {
+        labels: {
+          style: { fontSize: '11px', colors: '#94a3b8' },
+          formatter: (val: number) =>
+            `$${val.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
         },
-        {
-          opposite: true,
-          title: { text: 'Transaction Count', style: { fontSize: '12px' } },
-          labels: {
-            formatter: (val: number) => val.toLocaleString(),
-            style: { fontSize: '12px' },
-          },
-          axisBorder: { show: false },
-          axisTicks: { show: false },
-        },
-      ],
-      colors: ['#38BDF8', '#10b981'],
-      legend: {
-        show: true,
-        position: 'top' as const,
-        horizontalAlign: 'right' as const,
-        fontSize: '13px',
-      },
-      tooltip: {
-        enabled: true,
-        shared: true,
-        intersect: false,
-        y: {
-          formatter: (val: number, { seriesIndex, dataPointIndex }: any) => {
-            if (seriesIndex === 0) {
-              const count = transactionVolumeTrendData.counts[dataPointIndex];
-              return `Volume: $${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Count: ${count.toLocaleString()}`;
-            }
-            return `${val.toLocaleString()} transactions`;
-          },
-        },
-        style: { fontSize: '13px' },
-        theme: 'dark',
       },
       grid: {
-        borderColor: 'var(--color-border)',
-        strokeDashArray: 4,
+        borderColor: '#E2E8F0',
+        strokeDashArray: 3,
         xaxis: { lines: { show: false } },
         yaxis: { lines: { show: true } },
-        padding: { top: 10, right: 10, bottom: 0, left: 0 },
+        padding: { top: 0, right: 8, bottom: 0, left: 4 },
       },
-      fill: {
-        type: 'gradient',
-        gradient: { shadeIntensity: 1, opacityFrom: 0.5, opacityTo: 0.15, stops: [0, 90, 100] },
+      tooltip: {
+        theme: 'light',
+        y: {
+          formatter: (val: number, { dataPointIndex }: any) => {
+            const count = transactionVolumeTrendData.counts[dataPointIndex] ?? 0;
+            return `$${val.toLocaleString(undefined, { minimumFractionDigits: 2 })} · ${count.toLocaleString()} txns`;
+          },
+        },
       },
+      legend: { show: false },
     };
   }, [transactionVolumeTrendData]);
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
+  // Soft area — daily payment count
+  const countAreaOptions = useMemo(() => {
+    if (!transactionVolumeTrendData) return {};
+
+    return {
+      chart: {
+        type: 'area' as const,
+        toolbar: { show: false },
+        fontFamily: 'inherit',
+        sparkline: { enabled: false },
+      },
+      stroke: {
+        curve: 'smooth' as const,
+        width: 2.5,
+        colors: ['#0EA5E9'],
+      },
+      fill: {
+        type: 'gradient',
+        gradient: {
+          shadeIntensity: 1,
+          opacityFrom: 0.35,
+          opacityTo: 0.05,
+          stops: [0, 90, 100],
+          colorStops: [
+            { offset: 0, color: '#7DD3FC', opacity: 0.45 },
+            { offset: 100, color: '#F0F9FF', opacity: 0.05 },
+          ],
+        },
+      },
+      colors: ['#0EA5E9'],
+      dataLabels: { enabled: false },
+      markers: { size: 0, hover: { size: 5 } },
+      xaxis: {
+        categories: transactionVolumeTrendData.dates,
+        labels: {
+          style: { fontSize: '11px', colors: '#94a3b8' },
+          rotate: -35,
+          rotateAlways: false,
+        },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+      },
+      yaxis: {
+        labels: {
+          style: { fontSize: '11px', colors: '#94a3b8' },
+          formatter: (val: number) => val.toLocaleString(),
+        },
+      },
+      grid: {
+        borderColor: '#E2E8F0',
+        strokeDashArray: 3,
+        xaxis: { lines: { show: false } },
+        padding: { top: 8, right: 8, bottom: 0, left: 4 },
+      },
+      tooltip: {
+        theme: 'light',
+        y: { formatter: (val: number) => `${val.toLocaleString()} payments` },
+      },
+    };
+  }, [transactionVolumeTrendData]);
 
   // Check if onboarding should be shown
   // Show if profileStep is 0 (start onboarding) or > 0 (resume onboarding)
@@ -521,6 +520,49 @@ export function UserDashboardContent({ dateRange: dateRangeProp }: UserDashboard
   const kycStatus = onboardingData?.user?.kycStatus;
   const isCompleted = profileStep >= 4 && kycStatus === 'approved';
   const showOnboarding = !isCompleted && onboardingData !== null;
+
+  const kpiTiles = [
+    {
+      key: 'success',
+      label: 'Approved',
+      count: stats.successfulTransactions,
+      rate: stats.successPercentage,
+      icon: CheckCircle2,
+      wrap: 'bg-sky-50/80 border-sky-100',
+      iconWrap: 'bg-white text-sky-500 shadow-sm shadow-sky-100',
+      rateColor: 'text-sky-600',
+    },
+    {
+      key: 'decline',
+      label: 'Declined',
+      count: stats.declineCount,
+      rate: stats.declinePercentage,
+      icon: TrendingDown,
+      wrap: 'bg-slate-50/90 border-slate-100',
+      iconWrap: 'bg-white text-slate-500 shadow-sm shadow-slate-100',
+      rateColor: 'text-slate-600',
+    },
+    {
+      key: 'chargeback',
+      label: 'Chargebacks',
+      count: stats.chargebackCount,
+      rate: stats.chargebackPercentage,
+      icon: XCircle,
+      wrap: 'bg-amber-50/70 border-amber-100',
+      iconWrap: 'bg-white text-amber-500 shadow-sm shadow-amber-100',
+      rateColor: 'text-amber-600',
+    },
+    {
+      key: 'refund',
+      label: 'Refunds',
+      count: stats.refundCount,
+      rate: stats.refundPercentage,
+      icon: RefreshCw,
+      wrap: 'bg-cyan-50/70 border-cyan-100',
+      iconWrap: 'bg-white text-cyan-500 shadow-sm shadow-cyan-100',
+      rateColor: 'text-cyan-600',
+    },
+  ] as const;
 
   return (
     <Fragment>
@@ -599,189 +641,153 @@ export function UserDashboardContent({ dateRange: dateRangeProp }: UserDashboard
         </DialogContent>
       </Dialog>
 
-      {/* 2FA Banner - Show if 2FA is not enabled */}
-      {showTwoFaBanner && (
-        <div className="mb-5 lg:mb-7.5">
-          <TwoFaBanner show={true} />
-        </div>
-      )}
-
-      
-      {/* Onboarding Card - Show if profileStep is 0 (start) or > 0 (resume) */}
-      {showOnboarding && (
-        <div className="mb-5 lg:mb-7.5">
-          <OnboardingCard 
-            onboardingData={onboardingData} 
-            loading={onboardingLoading}
-          />
-        </div>
-      )}
+      <div className="space-y-3">
+        {showTwoFaBanner && <TwoFaBanner show={true} />}
+        {showOnboarding && (
+          <OnboardingCard onboardingData={onboardingData} loading={onboardingLoading} />
+        )}
+      </div>
 
       {dashboardLoading ? (
-        <div className="mt-5 flex items-center justify-center py-20 lg:mt-7.5">
-          <Loader2 className="h-8 w-8 animate-spin text-sky-500" />
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
         </div>
       ) : (
-        <>
-          <div className="relative mt-5 overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_45%,#e0f2fe_100%)] p-5 sm:p-6 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_50%,#082f49_100%)] lg:mt-7.5">
-            <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-400/20 blur-3xl" />
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700/80 dark:text-sky-300/80">
-              Merchant pulse
-            </p>
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              Home Hub snapshot
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Live payment outcomes and workspace health for the selected period.
-            </p>
-          </div>
-
-          <div className="mt-5 lg:mt-7.5">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-              <h3 className="text-sm font-semibold text-foreground">Money Flow</h3>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-sky-100 border-l-4 border-l-emerald-500 bg-card p-4 shadow-sm dark:border-sky-900/40">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Approved</p>
-                  <CheckCircle2 className="size-4 text-emerald-500" />
-                </div>
-                <p className="mt-3 text-3xl font-bold tracking-tight">{stats.successfulTransactions.toLocaleString()}</p>
-                <Badge variant="success" appearance="light" size="sm" className="mt-2 text-xs">
-                  {stats.successPercentage.toFixed(1)}% success rate
-                </Badge>
-              </div>
-              <div className="rounded-2xl border border-sky-100 border-l-4 border-l-red-500 bg-card p-4 shadow-sm dark:border-sky-900/40">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Declined</p>
-                  <TrendingDown className="size-4 text-red-500" />
-                </div>
-                <p className="mt-3 text-3xl font-bold tracking-tight">{stats.declineCount.toLocaleString()}</p>
-                <Badge variant="destructive" appearance="light" size="sm" className="mt-2 text-xs">
-                  {stats.declinePercentage?.toFixed(1) || '0.0'}% decline rate
-                </Badge>
-              </div>
-              <div className="rounded-2xl border border-sky-100 border-l-4 border-l-amber-500 bg-card p-4 shadow-sm dark:border-sky-900/40">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Chargebacks</p>
-                  <XCircle className="size-4 text-amber-500" />
-                </div>
-                <p className="mt-3 text-3xl font-bold tracking-tight">{stats.chargebackCount.toLocaleString()}</p>
-                <Badge variant="warning" appearance="light" size="sm" className="mt-2 text-xs">
-                  {stats.chargebackPercentage?.toFixed(1) || '0.0'}% chargeback rate
-                </Badge>
-              </div>
-              <div className="rounded-2xl border border-sky-100 border-l-4 border-l-sky-500 bg-card p-4 shadow-sm dark:border-sky-900/40">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Refunds</p>
-                  <RefreshCw className="size-4 text-sky-500" />
-                </div>
-                <p className="mt-3 text-3xl font-bold tracking-tight">{stats.refundCount.toLocaleString()}</p>
-                <Badge variant="info" appearance="light" size="sm" className="mt-2 text-xs">
-                  {stats.refundPercentage?.toFixed(1) || '0.0'}% refund rate
-                </Badge>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-4 md:grid-cols-2 lg:mt-7.5">
-            {transactionChartData && (
-              <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-                <CardHeader className="border-b border-sky-100/80 bg-sky-50/60 dark:border-sky-900/40 dark:bg-sky-950/20">
-                  <CardTitle className="text-base font-semibold">Status Mix</CardTitle>
-                  <CardDescription className="text-sm text-muted-foreground">
-                    How your payments split across outcomes
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6">
-                  <DynamicApexChart
-                    type="bar"
-                    series={[{ name: 'Transactions', data: transactionChartData.distribution.series }]}
-                    options={transactionDistributionChartOptions}
-                    height={280}
-                  />
-                </CardContent>
-              </Card>
-            )}
-
-            {transactionVolumeTrendData && transactionVolumeTrendData.dates.length > 0 ? (
-              <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-                <CardHeader className="border-b border-sky-100/80 bg-sky-50/60 dark:border-sky-900/40 dark:bg-sky-950/20">
-                  <CardTitle className="text-base font-semibold">Volume Trail</CardTitle>
-                  <CardDescription className="text-sm text-muted-foreground">
-                    Daily volume (USD) and payment count
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6">
-                  <DynamicApexChart
-                    type="line"
-                    series={[
-                      { name: 'Volume (USD)', type: 'area', data: transactionVolumeTrendData.volumes },
-                      { name: 'Transaction Count', type: 'line', data: transactionVolumeTrendData.counts },
-                    ]}
-                    options={transactionTrendChartOptions}
-                    height={300}
-                  />
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-                <CardHeader className="border-b border-sky-100/80 bg-sky-50/60 dark:border-sky-900/40 dark:bg-sky-950/20">
-                  <CardTitle className="text-base font-semibold">Volume Trail</CardTitle>
-                  <CardDescription className="text-sm text-muted-foreground">
-                    Daily volume (USD) and payment count
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6">
-                  <div className="py-16 text-center text-sm text-muted-foreground">
-                    No trend data available for the selected date range
+        <div className="mt-4 space-y-5 lg:mt-5">
+          {/* Soft KPI tiles */}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {kpiTiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <div
+                  key={tile.key}
+                  className={`rounded-2xl border p-4 ${tile.wrap}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium uppercase tracking-[0.08em] text-slate-500">
+                      {tile.label}
+                    </p>
+                    <span className={`inline-flex size-8 items-center justify-center rounded-xl ${tile.iconWrap}`}>
+                      <Icon className="size-4" />
+                    </span>
                   </div>
-                </CardContent>
-              </Card>
-            )}
+                  <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-800">
+                    {tile.count.toLocaleString()}
+                  </p>
+                  <p className={`mt-1 text-xs font-medium ${tile.rateColor}`}>
+                    {(tile.rate || 0).toFixed(1)}% of period
+                  </p>
+                </div>
+              );
+            })}
           </div>
-        </>
-      )}
 
-      <div className="mt-5 lg:mt-7.5">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-          <h3 className="text-sm font-semibold text-foreground">Workspace Signals</h3>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="rounded-2xl border border-sky-100 bg-card p-4 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Safe Cards</p>
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600">
+          {/* New chart set: radial + donut */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(14,165,233,0.35)] dark:border-sky-900/40 dark:bg-card">
+              <div className="mb-1 px-1">
+                <p className="text-sm font-semibold text-slate-800">Approval health</p>
+                <p className="text-sm text-slate-500">Success rate for this range</p>
+              </div>
+              <DynamicApexChart
+                type="radialBar"
+                series={[Number(stats.successPercentage.toFixed(1))]}
+                options={successRadialOptions}
+                height={280}
+              />
+            </div>
+
+            <div className="rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(14,165,233,0.35)] dark:border-sky-900/40 dark:bg-card">
+              <div className="mb-1 px-1">
+                <p className="text-sm font-semibold text-slate-800">Outcome mix</p>
+                <p className="text-sm text-slate-500">Share across payment statuses</p>
+              </div>
+              {transactionChartData ? (
+                <DynamicApexChart
+                  type="donut"
+                  series={transactionChartData.distribution.series}
+                  options={outcomeDonutOptions}
+                  height={280}
+                />
+              ) : (
+                <div className="py-16 text-center text-sm text-slate-500">No distribution data</div>
+              )}
+            </div>
+          </div>
+
+          {/* Volume columns + count area */}
+          <div className="grid gap-4 xl:grid-cols-5">
+            <div className="rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(14,165,233,0.28)] xl:col-span-3 dark:border-sky-900/40 dark:bg-card">
+              <div className="mb-2 px-1">
+                <p className="text-sm font-semibold text-slate-800">Daily volume</p>
+                <p className="text-sm text-slate-500">USD processed each day</p>
+              </div>
+              {transactionVolumeTrendData && transactionVolumeTrendData.dates.length > 0 ? (
+                <DynamicApexChart
+                  type="bar"
+                  series={[{ name: 'Volume (USD)', data: transactionVolumeTrendData.volumes }]}
+                  options={volumeColumnOptions}
+                  height={290}
+                />
+              ) : (
+                <div className="py-16 text-center text-sm text-slate-500">
+                  No volume data for this date range
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-sky-100 bg-white p-4 shadow-[0_8px_30px_-18px_rgba(14,165,233,0.28)] xl:col-span-2 dark:border-sky-900/40 dark:bg-card">
+              <div className="mb-2 px-1">
+                <p className="text-sm font-semibold text-slate-800">Payment count</p>
+                <p className="text-sm text-slate-500">Transactions per day</p>
+              </div>
+              {transactionVolumeTrendData && transactionVolumeTrendData.dates.length > 0 ? (
+                <DynamicApexChart
+                  type="area"
+                  series={[{ name: 'Payments', data: transactionVolumeTrendData.counts }]}
+                  options={countAreaOptions}
+                  height={290}
+                />
+              ) : (
+                <div className="py-16 text-center text-sm text-slate-500">
+                  No count data for this date range
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Soft workspace chips */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-sky-100 bg-sky-50/50 px-4 py-3.5 dark:border-sky-900/40 dark:bg-sky-950/20">
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-white text-sky-500 shadow-sm">
                 <CreditCard className="size-4" />
               </span>
+              <div>
+                <p className="text-xs text-slate-500">Safe cards</p>
+                <p className="text-lg font-semibold tabular-nums text-slate-800">{stats.totalCards}</p>
+              </div>
             </div>
-            <p className="mt-3 text-3xl font-bold tracking-tight">{stats.totalCards}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Cards in whitelist</p>
-          </div>
-          <div className="rounded-2xl border border-sky-100 bg-card p-4 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Risk Rules</p>
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
+            <div className="flex items-center gap-3 rounded-2xl border border-amber-100 bg-amber-50/40 px-4 py-3.5 dark:border-amber-900/40 dark:bg-amber-950/20">
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-white text-amber-500 shadow-sm">
                 <Shield className="size-4" />
               </span>
+              <div>
+                <p className="text-xs text-slate-500">Risk rules</p>
+                <p className="text-lg font-semibold tabular-nums text-slate-800">{stats.activeRisks}</p>
+              </div>
             </div>
-            <p className="mt-3 text-3xl font-bold tracking-tight">{stats.activeRisks}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Risk rules configured</p>
-          </div>
-          <div className="rounded-2xl border border-sky-100 bg-card p-4 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Open Cases</p>
-              <span className="inline-flex size-8 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600">
+            <div className="flex items-center gap-3 rounded-2xl border border-cyan-100 bg-cyan-50/40 px-4 py-3.5 dark:border-cyan-900/40 dark:bg-cyan-950/20">
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-white text-cyan-500 shadow-sm">
                 <Ticket className="size-4" />
               </span>
+              <div>
+                <p className="text-xs text-slate-500">Open cases</p>
+                <p className="text-lg font-semibold tabular-nums text-slate-800">{stats.openTickets}</p>
+              </div>
             </div>
-            <p className="mt-3 text-3xl font-bold tracking-tight">{stats.openTickets}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Support tickets</p>
           </div>
         </div>
-      </div>
+      )}
     </Fragment>
   );
 }

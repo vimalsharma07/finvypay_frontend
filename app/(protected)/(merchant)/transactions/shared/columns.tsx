@@ -1,7 +1,5 @@
 /**
- * User transaction column definitions
- * Excludes merchant user and action columns
- * Modern, premium fintech design
+ * Merchant transaction columns — light UI only (no API changes)
  */
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -12,6 +10,7 @@ import {
   formatTransactionDate,
   formatTransactionAmount,
   getTransactionStatusOverride,
+  TRANSACTION_RESULT_LABELS,
 } from './utils';
 import { CheckCircle2, Clock, XCircle, AlertCircle, Copy, Check, Ban, RotateCcw } from 'lucide-react';
 import React, { useState } from 'react';
@@ -21,17 +20,24 @@ import { formatCardTypeDisplay } from '@/lib/utils/format-card-type';
 import { formatPaymentSourceDisplay } from '@/lib/utils/format-payment-source';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-function getCountryDisplayName(code: string) {
-  const normalizedCode = code?.trim().toUpperCase();
-  if (!normalizedCode || normalizedCode.length !== 2) return null;
+const softPill =
+  'inline-flex h-5 items-center rounded-md border px-1.5 text-[10px] font-medium tracking-wide';
+
+function countryName(code: string) {
+  const c = code?.trim().toUpperCase();
+  if (!c || c.length !== 2) return null;
   try {
-    return new Intl.DisplayNames(['en'], { type: 'region' }).of(normalizedCode) ?? null;
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) ?? null;
   } catch {
     return null;
   }
 }
 
-// Transaction ID Cell Component
+function flagEmoji(code: string) {
+  if (!code || code.length !== 2) return '🌐';
+  return String.fromCodePoint(...code.toUpperCase().split('').map((ch) => 127397 + ch.charCodeAt(0)));
+}
+
 function TransactionIdCell({
   transactionId,
   onViewDetails,
@@ -40,50 +46,45 @@ function TransactionIdCell({
   onViewDetails?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
     try {
       await navigator.clipboard.writeText(transactionId);
       setCopied(true);
-      toast.success('Transaction ID copied');
+      toast.success('Reference copied');
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error('Failed to copy');
     }
   };
+
   return (
-    <div className="group flex max-w-full items-center gap-0.5">
+    <div className="group flex max-w-full items-center gap-1">
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           onViewDetails?.();
         }}
-        className="min-w-0 truncate text-left font-mono text-sm font-medium text-primary transition-colors hover:text-primary/80"
+        className="min-w-0 truncate text-left font-mono text-[12px] font-medium text-sky-600 transition-colors hover:text-sky-700 dark:text-sky-400"
       >
         {transactionId}
       </button>
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex shrink-0 rounded p-0.5 text-muted-foreground opacity-70 transition-colors hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
-        aria-label="Copy transaction ID"
-        title="Copy transaction ID"
+        className="inline-flex shrink-0 rounded p-0.5 text-slate-400 opacity-70 transition-colors hover:text-slate-600 sm:opacity-0 sm:group-hover:opacity-100"
+        aria-label="Copy reference"
+        title="Copy reference"
       >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-green-600" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
+        {copied ? <Check className="h-3.5 w-3.5 text-sky-500" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
     </div>
   );
 }
 
-/**
- * Get user transaction table columns (without merchant user and action columns)
- */
 export function getTransactionColumns(
   onViewDetails?: (transaction: Transaction) => void
 ): ColumnDef<Transaction>[] {
@@ -91,240 +92,146 @@ export function getTransactionColumns(
     {
       id: 'user',
       accessorFn: (row) => `${row.firstName} ${row.lastName}`,
-      header: ({ column }) => (
-        <DataGridColumnHeader column={column} title="Card Holder" />
-      ),
+      header: ({ column }) => <DataGridColumnHeader column={column} title="Customer" />,
       cell: ({ row }) => {
-        const fullName = `${row.original.firstName} ${row.original.lastName}`.trim();
-        const initials = `${row.original.firstName?.[0] || ''}${row.original.lastName?.[0] || ''}`.toUpperCase();
-
-        const cardTypeLabel = formatCardTypeDisplay(row.original.cardType);
-
-        const cardTypeBadgeClassName = (() => {
-          const label = cardTypeLabel ?? '';
-          const upper = label.toUpperCase();
-
-          if (upper.includes('VISA')) {
-            return 'text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900';
-          }
-          if (upper.includes('MASTERCARD') || upper.includes('MASTER')) {
-            return 'text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-900';
-          }
-          if (upper.includes('AMEX') || upper.includes('AMERICAN EXPRESS')) {
-            return 'text-primary bg-primary/10 border-primary/30 dark:bg-primary/15 dark:border-primary/40';
-          }
-
-          return 'text-muted-foreground bg-muted/40 border-border';
-        })();
-
-        const cardFlowLabel = row.original.isCardWl ? 'STD' : 'FTD';
-        const cardFlowBadgeClassName = row.original.isCardWl
-          ? 'text-green-700 dark:text-green-500 bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
-          : 'text-amber-700 dark:text-amber-500 bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900';
-
-        const paymentSourceLabel = formatPaymentSourceDisplay(row.original.paymentSource);
-        const paymentSourceKey = String(row.original.paymentSource ?? 'api').toLowerCase();
-        const paymentSourceBadgeClassName =
-          paymentSourceKey === 'payment_link'
-            ? 'text-violet-700 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-900'
-            : paymentSourceKey === 'api' || paymentSourceKey === ''
-              ? 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-900'
-              : 'text-muted-foreground bg-muted/40 border-border';
+        const t = row.original;
+        const fullName = `${t.firstName} ${t.lastName}`.trim();
+        const initials = `${t.firstName?.[0] || ''}${t.lastName?.[0] || ''}`.toUpperCase();
+        const cardType = formatCardTypeDisplay(t.cardType);
+        const flow = t.isCardWl ? 'STD' : 'FTD';
+        const source = formatPaymentSourceDisplay(t.paymentSource);
 
         return (
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
-              {initials}
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-[11px] font-semibold text-sky-600 ring-1 ring-sky-100 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900/50">
+              {initials || '—'}
             </div>
-            <div className="flex min-w-0 flex-col">
-              <div className="truncate font-medium text-foreground">{fullName || '-'}</div>
-              {row.original.email && (
-                <div className="truncate text-xs text-muted-foreground">{row.original.email}</div>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+                {fullName || '—'}
+              </div>
+              {t.email && (
+                <div className="truncate text-[11px] text-slate-500">{t.email}</div>
               )}
-
-              <div className="mt-1 flex flex-wrap gap-2">
-                {cardTypeLabel && (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      'inline-flex h-5 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                      cardTypeBadgeClassName
-                    )}
-                  >
-                    {cardTypeLabel}
-                  </Badge>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {cardType && (
+                  <span className={cn(softPill, 'border-sky-100 bg-sky-50/80 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300')}>
+                    {cardType}
+                  </span>
                 )}
-
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'inline-flex h-5 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                    cardFlowBadgeClassName
-                  )}
-                >
-                  {cardFlowLabel}
-                </Badge>
-
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'inline-flex h-5 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                    paymentSourceBadgeClassName
-                  )}
-                >
-                  {paymentSourceLabel}
-                </Badge>
+                <span className={cn(softPill, 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300')}>
+                  {flow}
+                </span>
+                <span className={cn(softPill, 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900/30 dark:text-slate-400')}>
+                  {source}
+                </span>
               </div>
             </div>
           </div>
         );
       },
-      size: 220,
+      size: 230,
       minSize: 180,
-      meta: {
-        headerClassName: 'text-left',
-        cellClassName: 'text-left',
-      },
+      meta: { headerClassName: 'text-left', cellClassName: 'text-left' },
     },
     {
       id: 'transactionId',
       accessorKey: 'transactionId',
-      header: ({ column }) => (
-        <DataGridColumnHeader column={column} title="Transaction ID" />
+      header: ({ column }) => <DataGridColumnHeader column={column} title="Reference ID" />,
+      cell: ({ row }) => (
+        <TransactionIdCell
+          transactionId={row.original.transactionId}
+          onViewDetails={() => onViewDetails?.(row.original)}
+        />
       ),
-      cell: ({ row }) => {
-        return (
-          <TransactionIdCell
-            transactionId={row.original.transactionId}
-            onViewDetails={() => onViewDetails?.(row.original)}
-          />
-        );
-      },
       size: 180,
       minSize: 150,
-      meta: {
-        headerClassName: 'text-left',
-        cellClassName: 'text-left',
-      },
+      meta: { headerClassName: 'text-left', cellClassName: 'text-left' },
     },
     {
       id: 'country',
       accessorKey: 'country',
-      header: ({ column }) => (
-        <DataGridColumnHeader column={column} title="Country" />
-      ),
+      header: ({ column }) => <DataGridColumnHeader column={column} title="Region" />,
       cell: ({ row }) => {
-        const country = row.original.country ?? '';
-        const countryCode = country.trim().toUpperCase();
-        const countryName = getCountryDisplayName(countryCode);
-        const getFlagEmoji = (code: string) => {
-          if (!code || code.length !== 2) return '🌐';
-          const codePoints = code.toUpperCase().split('').map((char) => 127397 + char.charCodeAt(0));
-          return String.fromCodePoint(...codePoints);
-        };
-        const tooltipLabel = countryName || countryCode || '—';
+        const code = (row.original.country ?? '').trim().toUpperCase();
+        if (!code) return <span className="text-slate-400">—</span>;
+        const name = countryName(code);
         return (
-          <div className="flex min-w-0 items-center">
-            {countryCode ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    tabIndex={0}
-                    className="inline-flex max-w-full cursor-default items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-xs font-semibold text-foreground shadow-sm transition-colors hover:bg-muted"
-                  >
-                    <span className="text-[15px] leading-none" aria-hidden>
-                      {getFlagEmoji(countryCode)}
-                    </span>
-                    <span className="font-mono tracking-tight">{countryCode}</span>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top" className="max-w-xs">
-                  {tooltipLabel}
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              <span className="text-muted-foreground">—</span>
-            )}
-          </div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                tabIndex={0}
+                className="inline-flex cursor-default items-center gap-1 rounded-md border border-slate-200 bg-slate-50/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300"
+              >
+                <span aria-hidden>{flagEmoji(code)}</span>
+                <span className="font-mono tracking-tight">{code}</span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{name || code}</TooltipContent>
+          </Tooltip>
         );
       },
-      size: 100,
-      minSize: 88,
-      meta: {
-        headerClassName: 'text-left',
-        cellClassName: 'text-left',
-      },
+      size: 96,
+      minSize: 80,
+      meta: { headerClassName: 'text-left', cellClassName: 'text-left' },
     },
     {
       id: 'amountInUsd',
       accessorKey: 'amountInUsd',
-      header: ({ column }) => (
-        <DataGridColumnHeader column={column} title="Amount (USD)" />
-      ),
+      header: ({ column }) => <DataGridColumnHeader column={column} title="Amount" />,
       cell: ({ row }) => {
         const status = row.original.status;
-        // PENDING=0, SUCCESS=1, FAILED=2, BLOCKED=3, ABANDONED=4, REDIRECTED=5
-        const amountColor = status === 1
-          ? 'text-green-700 dark:text-green-500'
-          : status === 2 || status === 3
-          ? 'text-red-700 dark:text-red-500'
-          : status === 0
-          ? 'text-amber-700 dark:text-amber-500'
-          : 'text-foreground';
+        const tone =
+          status === 1
+            ? 'text-sky-700 dark:text-sky-400'
+            : status === 2 || status === 3
+              ? 'text-slate-700 dark:text-slate-300'
+              : status === 0
+                ? 'text-amber-700 dark:text-amber-400'
+                : 'text-slate-800 dark:text-slate-100';
+
         return (
-          <div className={cn('text-left font-semibold tabular-nums', amountColor)}>
+          <div className={cn('text-left text-sm font-semibold tabular-nums', tone)}>
             {formatTransactionAmount(row.original.amountInUsd)}
           </div>
         );
       },
-      size: 140,
-      minSize: 120,
-      meta: {
-        headerClassName: 'text-left',
-        cellClassName: 'text-left',
-      },
+      size: 120,
+      minSize: 100,
+      meta: { headerClassName: 'text-left', cellClassName: 'text-left' },
     },
     {
       id: 'status',
       accessorKey: 'status',
-      header: ({ column }) => (
-        <DataGridColumnHeader column={column} title="Status" />
-      ),
+      header: ({ column }) => <DataGridColumnHeader column={column} title="Result" />,
       cell: ({ row }) => {
         const status = row.original.status;
         const message = row.original.message?.trim();
-        const messageTooltip = message && message.length > 0 ? message : 'No message available';
-        // PENDING=0, SUCCESS=1, FAILED=2, BLOCKED=3, ABANDONED=4, REDIRECTED=5
-        const statusConfig = {
-          0: { label: 'Pending', icon: Clock, className: 'text-amber-700 dark:text-amber-500 bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900' },
-          1: { label: 'Success', icon: CheckCircle2, className: 'text-green-700 dark:text-green-500 bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900' },
-          2: { label: 'Failed', icon: XCircle, className: 'text-red-700 dark:text-red-500 bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900' },
-          3: { label: 'Blocked', icon: XCircle, className: 'text-red-700 dark:text-red-500 bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900' },
-          4: { label: 'Abandoned', icon: AlertCircle, className: 'text-slate-700 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-900' },
-          5: { label: 'Redirected', icon: AlertCircle, className: 'text-slate-700 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-900' },
-        };
+        const tip = message && message.length > 0 ? message : 'No message available';
+
+        const map = {
+          0: { label: TRANSACTION_RESULT_LABELS[0], icon: Clock, className: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400' },
+          1: { label: TRANSACTION_RESULT_LABELS[1], icon: CheckCircle2, className: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300' },
+          2: { label: TRANSACTION_RESULT_LABELS[2], icon: XCircle, className: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300' },
+          3: { label: TRANSACTION_RESULT_LABELS[3], icon: XCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
+          4: { label: TRANSACTION_RESULT_LABELS[4], icon: AlertCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
+          5: { label: TRANSACTION_RESULT_LABELS[5], icon: AlertCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
+        } as const;
+
         const override = getTransactionStatusOverride(row.original);
         const config =
           override === 'chargeback'
-            ? {
-                label: 'Chargeback',
-                icon: Ban,
-                className:
-                  'text-orange-700 dark:text-orange-500 bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-900',
-              }
+            ? { label: 'Chargeback', icon: Ban, className: 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-300' }
             : override === 'refund'
-              ? {
-                  label: 'Refunded',
-                  icon: RotateCcw,
-                  className:
-                    'text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 border-purple-200 dark:border-purple-900',
-                }
-              : statusConfig[status as keyof typeof statusConfig] || {
+              ? { label: 'Refunded', icon: RotateCcw, className: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/30 dark:text-violet-300' }
+              : map[status as keyof typeof map] || {
                   label: `Status ${status}`,
                   icon: AlertCircle,
-                  className: '',
+                  className: 'border-slate-200 bg-slate-50 text-slate-600',
                 };
+
         const Icon = config.icon;
+
         return (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -332,50 +239,36 @@ export function getTransactionColumns(
                 <Badge
                   variant="outline"
                   size="sm"
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium shadow-sm',
-                    config.className
-                  )}
+                  className={cn('inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium shadow-none', config.className)}
                 >
                   <Icon className="h-3 w-3" />
                   <span>{config.label}</span>
                 </Badge>
               </span>
             </TooltipTrigger>
-            <TooltipContent className="max-w-[360px] break-words">
-              {messageTooltip}
-            </TooltipContent>
+            <TooltipContent className="max-w-[360px] break-words">{tip}</TooltipContent>
           </Tooltip>
         );
       },
-      size: 110,
+      size: 120,
       minSize: 100,
-      meta: {
-        headerClassName: 'text-left',
-        cellClassName: 'text-left',
-      },
+      meta: { headerClassName: 'text-left', cellClassName: 'text-left' },
     },
     {
       id: 'transactionDate',
       accessorKey: 'transactionDate',
-      header: ({ column }) => (
-        <DataGridColumnHeader column={column} title="Transaction Date" />
-      ),
+      header: ({ column }) => <DataGridColumnHeader column={column} title="Processed At" />,
       cell: ({ row }) => {
         const formatted = formatTransactionDate(row.original.transactionDate);
         return (
-          <div className="text-xs text-muted-foreground" title={formatted}>
+          <div className="text-[12px] tabular-nums text-slate-500" title={formatted}>
             {formatted}
           </div>
         );
       },
       size: 180,
       minSize: 160,
-      meta: {
-        headerClassName: 'text-left',
-        cellClassName: 'text-left',
-      },
+      meta: { headerClassName: 'text-left', cellClassName: 'text-left' },
     },
   ];
 }
-

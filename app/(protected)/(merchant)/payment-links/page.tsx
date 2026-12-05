@@ -1,17 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link2, Pencil, Trash2, Plus } from 'lucide-react';
+import { Pencil, Trash2, Plus } from 'lucide-react';
 import { Container } from '@/components/common/container';
-import {
-  Toolbar,
-  ToolbarHeading,
-  ToolbarActions,
-} from '@/layouts/main/components/toolbar';
 import { Button } from '@/components/ui/button';
 import {
   TableComp,
   TableHeader,
+  type TableAction,
 } from '../../components/table-comp';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmComp } from '../../components/confirm-comp';
@@ -23,11 +19,18 @@ import {
   PaymentLink,
   PaymentLinksListResponse,
 } from '@/lib/services/user/payment-links';
-import type { TableAction } from '../../components/table-comp';
 import { useCursorPagination } from '@/lib/hooks/use-cursor-pagination';
 import type { CursorPaginationMeta } from '@/lib/types/pagination';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaymentTemplatesTabContent } from './components/payment-templates-tab-content';
+import { cn } from '@/lib/utils';
+
+/** Frontend display labels only — API status values stay the same */
+const LINK_STATE_LABEL: Record<string, string> = {
+  active: 'Live',
+  inactive: 'Paused',
+  expired: 'Ended',
+};
 
 export default function PaymentLinksPage() {
   const [activeTab, setActiveTab] = useState('payment-template');
@@ -61,7 +64,7 @@ export default function PaymentLinksPage() {
             toast.error(errorMessage || 'Failed to load payment links');
           },
         });
-      } catch (error) {
+      } catch {
         toast.error('An unexpected error occurred');
       } finally {
         setLoading(false);
@@ -87,73 +90,80 @@ export default function PaymentLinksPage() {
     goPrev();
   }, [goPrev]);
 
-  const headers: TableHeader<PaymentLink>[] = useMemo(() => [
-    { key: 'name', label: 'Link Name', sortable: false },
-    { key: 'link', label: 'Pay URL', sortable: false },
-    { key: 'amount', label: 'Amount', sortable: false },
-    { key: 'currency', label: 'Currency', sortable: false },
-    { key: 'expiryValidity', label: 'Expires', sortable: false },
-    { key: 'status', label: 'Link Status', sortable: false },
-    { key: 'createdAt', label: 'Created', sortable: false },
-  ], []);
+  const headers: TableHeader<PaymentLink>[] = useMemo(
+    () => [
+      { key: 'name', label: 'Title', sortable: false },
+      { key: 'link', label: 'Share Link', sortable: false },
+      { key: 'amount', label: 'Value', sortable: false },
+      { key: 'currency', label: 'Unit', sortable: false },
+      { key: 'expiryValidity', label: 'Lifetime', sortable: false },
+      { key: 'status', label: 'State', sortable: false },
+      { key: 'createdAt', label: 'Added On', sortable: false },
+    ],
+    [],
+  );
 
   const renderCell = (item: PaymentLink, key: keyof PaymentLink | string) => {
     switch (key) {
       case 'name':
-        return <div className="font-semibold text-foreground">{item.name}</div>;
+        return <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{item.name}</div>;
       case 'link':
         return (
-          <div className="max-w-xs truncate">
-            <a
-              href={item.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-sky-700 hover:underline dark:text-sky-300"
-            >
-              {item.link}
-            </a>
-          </div>
+          <a
+            href={item.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block max-w-[220px] truncate font-mono text-[12px] text-sky-600 hover:underline dark:text-sky-400"
+          >
+            {item.link}
+          </a>
         );
       case 'amount':
         return (
-          <div className="font-mono font-semibold">
+          <div className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
             {item.amount ? parseFloat(item.amount).toFixed(2) : 'Custom'}
           </div>
         );
       case 'currency':
         return (
-          <Badge variant="outline" className="rounded-lg border-sky-200 font-mono text-sky-700 dark:border-sky-800 dark:text-sky-300">
+          <Badge
+            variant="outline"
+            className="rounded-md border-sky-100 bg-sky-50/80 px-1.5 font-mono text-[11px] font-medium text-sky-700 shadow-none dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300"
+          >
             {item.currency}
           </Badge>
         );
       case 'expiryValidity':
-        return (
-          <div className="text-sm text-muted-foreground">
-            {item.expiryValidity}
-          </div>
-        );
-      case 'status':
+        return <div className="text-[12px] text-slate-500">{item.expiryValidity}</div>;
+      case 'status': {
+        const keyStatus = String(item.status || '').toLowerCase();
+        const label =
+          LINK_STATE_LABEL[keyStatus] ||
+          (item.status ? item.status.charAt(0).toUpperCase() + item.status.slice(1) : '—');
+        const live = keyStatus === 'active';
         return (
           <Badge
-            variant={item.status === 'active' ? 'success' : 'secondary'}
-            className="rounded-lg"
+            variant="outline"
+            className={cn(
+              'rounded-md border px-2 py-0.5 text-[11px] font-medium shadow-none',
+              live
+                ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300'
+                : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300',
+            )}
           >
-            {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+            {label}
           </Badge>
         );
+      }
       case 'createdAt':
         return (
-          <div className="text-sm text-muted-foreground">
+          <div className="text-[12px] tabular-nums text-slate-500">
             {new Date(item.createdAt).toLocaleDateString()}
           </div>
         );
       default: {
         const value = item[key as keyof PaymentLink];
-        return (
-          <div className="text-foreground font-normal">
-            {value != null ? String(value) : '-'}
-          </div>
-        );
+        return <div className="text-sm text-slate-700">{value != null ? String(value) : '—'}</div>;
       }
     }
   };
@@ -190,7 +200,7 @@ export default function PaymentLinksPage() {
           toast.error(errorMessage || 'Failed to delete payment link');
         },
       });
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
     } finally {
       setPaymentLinkToDelete(null);
@@ -201,48 +211,42 @@ export default function PaymentLinksPage() {
   return (
     <>
       <Container>
-        <Toolbar>
-          <ToolbarHeading
-            title="Pay Links"
-            description="Build branded templates and share checkout links with customers"
-            icon={Link2}
-          />
-          <ToolbarActions>
-            {activeTab === 'payment-link' && (
-              <Button
-                variant="primary"
-                className="rounded-xl shadow-sm shadow-sky-500/20"
-                onClick={() => window.location.href = '/payment-links/create'}
-              >
-                <Plus className="mr-1 h-4 w-4" />
-                Create Pay Link
-              </Button>
-            )}
-          </ToolbarActions>
-        </Toolbar>
+        <div className="mb-1 flex flex-col gap-3 border-b border-sky-100/80 pb-4 pt-1 sm:flex-row sm:items-end sm:justify-between dark:border-sky-900/40">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-600/80 dark:text-sky-300/80">
+              Checkout
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-800 dark:text-slate-50">
+              Payment Links
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Brand templates and shareable checkout links for customers.
+            </p>
+          </div>
+          {activeTab === 'payment-link' && (
+            <Button
+              variant="primary"
+              size="sm"
+              className="rounded-lg bg-sky-500 text-white hover:bg-sky-600"
+              onClick={() => {
+                window.location.href = '/payment-links/create';
+              }}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              New Link
+            </Button>
+          )}
+        </div>
       </Container>
 
-      <Container>
-        <div className="relative mb-4 overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_55%,#e0f2fe_100%)] p-4 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_55%,#082f49_100%)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700/80 dark:text-sky-300/80">
-            Checkout studio
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Style your checkout look, then publish shareable pay links.
-          </p>
-        </div>
-
-        <Tabs
-          value={activeTab}
-          onValueChange={setActiveTab}
-          className="w-full"
-        >
+      <Container className="pt-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="mb-4 rounded-xl border border-sky-100 bg-sky-50/50 p-1 dark:border-sky-900/40 dark:bg-sky-950/20">
             <TabsTrigger value="payment-template" className="rounded-lg">
               Brand Templates
             </TabsTrigger>
             <TabsTrigger value="payment-link" className="rounded-lg">
-              Live Pay Links
+              Live Links
             </TabsTrigger>
           </TabsList>
 
@@ -251,29 +255,27 @@ export default function PaymentLinksPage() {
           </TabsContent>
 
           <TabsContent value="payment-link">
-            <div className="overflow-hidden rounded-2xl border border-sky-100 bg-card shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-              <TableComp
-                data={paymentLinks}
-                headers={headers}
-                renderCell={renderCell}
-                actions={actions}
-                enableCheckbox={false}
-                searchPlaceholder="Search pay links..."
-                searchKeys={['name', 'amount', 'currency']}
-                getRowId={(row: PaymentLink) => String(row.id)}
-                pagination={{
-                  pageSize: limit,
-                  onPageSizeChange: handlePageSizeChange,
-                }}
-                cursorPagination={{
-                  meta,
-                  onNext: handleCursorNext,
-                  onPrev: handleCursorPrev,
-                  canGoPrev,
-                }}
-                loading={loading}
-              />
-            </div>
+            <TableComp
+              data={paymentLinks}
+              headers={headers}
+              renderCell={renderCell}
+              actions={actions}
+              enableCheckbox={false}
+              searchPlaceholder="Search title, value, or unit..."
+              searchKeys={['name', 'amount', 'currency']}
+              getRowId={(row: PaymentLink) => String(row.id)}
+              pagination={{
+                pageSize: limit,
+                onPageSizeChange: handlePageSizeChange,
+              }}
+              cursorPagination={{
+                meta,
+                onNext: handleCursorNext,
+                onPrev: handleCursorPrev,
+                canGoPrev,
+              }}
+              loading={loading}
+            />
           </TabsContent>
         </Tabs>
       </Container>
@@ -281,11 +283,11 @@ export default function PaymentLinksPage() {
       <ConfirmComp
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
-        title="Delete Pay Link"
+        title="Delete Link"
         message={
           paymentLinkToDelete
-            ? `Delete pay link "${paymentLinkToDelete.name}"? This cannot be undone.`
-            : 'Delete this pay link? This cannot be undone.'
+            ? `Delete "${paymentLinkToDelete.name}"? This cannot be undone.`
+            : 'Delete this link? This cannot be undone.'
         }
         confirmLabel="Yes, Delete"
         cancelLabel="Cancel"

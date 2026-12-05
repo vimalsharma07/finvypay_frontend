@@ -33,7 +33,10 @@ import { Container } from '@/components/common/container';
 import { Breadcrumb } from './breadcrumb';
 import { SidebarMenu } from './sidebar-menu';
 import { useAuth } from '@/hooks/use-auth';
-import { getMerchantProfiles, type MerchantProfileListResponse } from '@/lib/services/user/merchant-profile';
+import {
+  getMerchantProfiles,
+  type MerchantProfileListResponse,
+} from '@/lib/services/user/merchant-profile';
 
 export function Header() {
   const [isSidebarSheetOpen, setIsSidebarSheetOpen] = useState(false);
@@ -76,16 +79,13 @@ export function Header() {
 
   // Fetch admin notification count if on admin path
   const { unreadCount: adminUnreadCount, refresh: refreshAdminNotifications } = useAdminNotifications();
-  
-  // Fetch merchant notification count if on merchant route
-  const { unreadCount: merchantUnreadCount, refresh: refreshMerchantNotifications } = useMerchantNotifications();
+  const { unreadCount: merchantUnreadCount, refresh: refreshMerchantNotifications } =
+    useMerchantNotifications();
 
   const scrollPosition = useScrollPosition();
   const headerSticky: boolean = scrollPosition > 0;
-
   const [merchantProfileLabel, setMerchantProfileLabel] = useState<string | null>(null);
 
-  // Prefer full user payload (fallback to localStorage if store user is trimmed)
   const fullUser = useMemo(() => {
     if (user?.merchantProfiles || user?.industry) return user;
     if (typeof window === 'undefined') return user;
@@ -97,34 +97,32 @@ export function Header() {
     }
   }, [user]);
 
-  // Load merchant profile label from /merchant/profile/merchant-profiles when on merchant routes
   useEffect(() => {
-    const loadProfiles = async () => {
+    if (!isMerchantRoute) {
+      setMerchantProfileLabel(null);
+      return;
+    }
+    let alive = true;
+    (async () => {
       try {
         const resp = await getMerchantProfiles();
-        if (resp.status === 200) {
-          const payload = resp.data as MerchantProfileListResponse | undefined;
-          if (payload?.success && Array.isArray(payload.data) && payload.data.length > 0) {
-            const list = payload.data;
-            const primary = list.find((p) => p.isPrimary) ?? list[0];
-            const label = (primary as any).industryName || primary.merchantProfileName;
-            if (label) {
-              setMerchantProfileLabel(label);
-            }
-          } else {
-            setMerchantProfileLabel(null);
-          }
+        if (!alive || resp.status !== 200) return;
+        const payload = resp.data as MerchantProfileListResponse | undefined;
+        if (!payload?.success || !Array.isArray(payload.data) || !payload.data.length) {
+          setMerchantProfileLabel(null);
+          return;
         }
+        const primary = payload.data.find((p) => p.isPrimary) ?? payload.data[0];
+        setMerchantProfileLabel(
+          (primary as any).industryName || primary.merchantProfileName || null,
+        );
       } catch {
-        // Silently ignore; fallback to user data
-        setMerchantProfileLabel(null);
+        if (alive) setMerchantProfileLabel(null);
       }
+    })();
+    return () => {
+      alive = false;
     };
-    if (isMerchantRoute) {
-      loadProfiles();
-    } else {
-      setMerchantProfileLabel(null);
-    }
   }, [isMerchantRoute, pathname]);
 
   const merchantLabel = useMemo(() => {
@@ -276,12 +274,12 @@ export function Header() {
               }
             />
           )}
-          {/* Show profile/industry name badge for merchant routes */}
           {isMerchantRoute && merchantLabel && (
             <Link href="/profile-selection" className="hidden sm:inline-flex">
               <Badge
                 variant="outline"
-                className="px-3 py-1 text-xs font-medium whitespace-nowrap bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-200 transition-colors"
+                className="max-w-[10rem] truncate rounded-lg border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 shadow-none transition-colors hover:border-sky-300 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/60"
+                title={merchantLabel}
               >
                 {merchantLabel}
               </Badge>
@@ -327,13 +325,13 @@ export function Header() {
                     variant="ghost"
                     mode="icon"
                     shape="circle"
-                    className="size-9 hover:bg-primary/10 hover:[&_svg]:text-primary relative overflow-visible"
+                    className="relative size-9 overflow-visible hover:bg-sky-50 hover:[&_svg]:text-sky-600 dark:hover:bg-sky-950/40"
                   >
                     <Bell className="size-4.5!" />
                     {merchantUnreadCount > 0 && (
                       <Badge
-                        variant="destructive"
-                        className="absolute -top-0.5 -right-0.5 min-w-5 h-5 flex items-center justify-center px-1 py-0 text-[10px] font-bold z-10 pointer-events-none"
+                        variant="outline"
+                        className="pointer-events-none absolute -right-0.5 -top-0.5 z-10 flex h-5 min-w-5 items-center justify-center border-sky-200 bg-sky-500 px-1 py-0 text-[10px] font-bold text-white shadow-sm dark:border-sky-700"
                       >
                         {merchantUnreadCount > 99 ? '99+' : merchantUnreadCount}
                       </Badge>
@@ -345,7 +343,7 @@ export function Header() {
               />
               <UserDropdownMenu
                 trigger={
-                  <div className="size-9 rounded-full border-2 border-primary/60 bg-primary/10 text-primary flex items-center justify-center text-sm font-semibold uppercase cursor-pointer">
+                  <div className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-sky-300/80 bg-sky-50 text-sm font-semibold uppercase text-sky-600 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
                     {user?.email?.[0]?.toUpperCase() || 'U'}
                   </div>
                 }

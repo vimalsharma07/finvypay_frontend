@@ -66,13 +66,14 @@ export const modernTableLayout: DataGridProps<any>['tableLayout'] = {
 export const modernTableClassNames: DataGridProps<any>['tableClassNames'] = {
   base: 'text-sm',
   header:
-    'bg-sky-50/70 border-b border-sky-100/90 dark:bg-sky-950/35 dark:border-sky-900/50',
-  headerRow: 'h-12 bg-transparent [&>th]:text-xs [&>th]:font-semibold [&>th]:uppercase [&>th]:tracking-[0.06em] [&>th]:text-slate-500 dark:[&>th]:text-slate-400',
+    'bg-slate-50/90 border-b border-slate-200/80 dark:bg-slate-950/40 dark:border-slate-800/60',
+  headerRow:
+    'h-11 bg-transparent [&>th]:text-[11px] [&>th]:font-medium [&>th]:uppercase [&>th]:tracking-[0.08em] [&>th]:text-slate-500 dark:[&>th]:text-slate-400',
   headerSticky:
-    'sticky top-0 z-10 bg-sky-50/95 backdrop-blur-md border-b border-sky-100 shadow-[0_1px_0_0_rgba(14,165,233,0.08)] dark:bg-sky-950/90 dark:border-sky-900/50',
+    'sticky top-0 z-10 bg-slate-50/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_0_0_rgba(15,23,42,0.04)] dark:bg-slate-950/90 dark:border-slate-800/60',
   body: '',
   bodyRow:
-    'h-12 border-b border-sky-100/70 transition-colors duration-150 odd:bg-sky-50/35 hover:bg-sky-100/55 dark:border-sky-900/40 dark:odd:bg-sky-950/20 dark:hover:bg-sky-950/40',
+    'h-12 border-b border-slate-100 transition-colors duration-150 odd:bg-transparent even:bg-slate-50/40 hover:bg-sky-50/50 dark:border-slate-800/50 dark:even:bg-slate-950/25 dark:hover:bg-sky-950/25',
   edgeCell: 'first:ps-5 last:pe-5',
 };
 
@@ -81,12 +82,12 @@ export const modernTableClassNames: DataGridProps<any>['tableClassNames'] = {
  */
 export const modernTableCardClasses = {
   card:
-    'overflow-hidden rounded-2xl border border-sky-100 bg-card shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40',
+    'overflow-hidden rounded-xl border border-slate-200/90 bg-card shadow-none dark:border-slate-800/70',
   header:
-    'border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20',
+    'border-b border-slate-100 bg-white dark:border-slate-800/60 dark:bg-card',
   table: 'overflow-hidden',
   footer:
-    'border-t border-sky-100/80 bg-sky-50/30 dark:border-sky-900/40 dark:bg-sky-950/20',
+    'border-t border-slate-100 bg-slate-50/40 dark:border-slate-800/60 dark:bg-slate-950/20',
 };
 
 // Header definition matching old project pattern

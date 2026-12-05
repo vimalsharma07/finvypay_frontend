@@ -235,7 +235,7 @@ export function Step3ProcessingDetails({
   return (
     <Card className="rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
       <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-        <CardTitle>Processing Profile</CardTitle>
+        <CardTitle className="text-slate-800 dark:text-slate-50">Payment Profile</CardTitle>
         <CardDescription>
           Tell us how you want to accept and settle payments
         </CardDescription>
@@ -364,9 +364,9 @@ export function Step3ProcessingDetails({
             />
 
             <div className="flex justify-between pt-4">
-              <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-xl">
+              <Button type="button" variant="outline" onClick={onBack} className="gap-2 rounded-lg border-slate-200">
                 <ChevronLeft className="h-4 w-4" />
-                Back
+                Previous
               </Button>
               <Button
                 type="submit"
@@ -374,7 +374,7 @@ export function Step3ProcessingDetails({
                 disabled={isSubmitting || loadingData || loadingCurrencies}
                 className="gap-2 rounded-xl shadow-sm shadow-sky-500/20"
               >
-                {isSubmitting ? 'Saving...' : 'Continue'}
+                {isSubmitting ? 'Saving...' : 'Next'}
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

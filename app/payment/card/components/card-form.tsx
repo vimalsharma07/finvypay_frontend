@@ -191,19 +191,12 @@ export function CardForm() {
     try {
       const parsed = parseExpiry(values.cardExpiry);
 
-      // Get customer data from query params
-      const customerData = {
-        firstName: searchParams.get('firstName') || '',
-        lastName: searchParams.get('lastName') || '',
-        address: searchParams.get('address') || '',
-        city: searchParams.get('city') || '',
-        state: searchParams.get('state') || '',
-        zip: searchParams.get('zip') || '',
-        country: searchParams.get('country') || 'US',
-        email: searchParams.get('email') || '',
-      };
-
-      const paymentLinkId = searchParams.get('paymentLinkId');
+      const firstName = searchParams.get('firstName') || '';
+      const lastName = searchParams.get('lastName') || '';
+      const orderReference =
+        searchParams.get('orderId') ||
+        searchParams.get('orderReference') ||
+        `ORD_${Date.now()}`;
 
       const checkoutAmount = searchParams.get('amount');
       const resolvedAmount =
@@ -211,45 +204,73 @@ export function CardForm() {
           ? Number(checkoutAmount || 0)
           : Number(paymentLinkData.amount || 0);
 
-      const paymentPayload = {
-        orderId: searchParams.get('orderId') || `ORD_${Date.now()}`,
+      const paymentLinkId = searchParams.get('paymentLinkId') || '';
+
+      // New S2S keys + old payment-link identity (source/token) for link checkout auth
+      const paymentPayload: Record<string, unknown> = {
+        orderReference,
         amount: resolvedAmount,
-        currency: paymentLinkData.currency,
+        currencyCode: paymentLinkData.currency,
         cardNumber: values.cardNumber.replace(/\D/g, ''),
-        cardExpiryMonth: parsed?.month || 0,
-        cardExpiryYear: parsed?.year || 0,
-        cvv: values.cvv,
-        cardholderName: `${customerData.firstName} ${customerData.lastName}`,
-        source: searchParams.get('source') || 'link', // Payment source (link, api, etc.)
-        token: paymentLinkId || '', // Payment link ID passed as token
-        returnUrl: getPaymentReturnUrl(),
-        ...customerData,
+        expiryMonth: parsed?.month || 0,
+        expiryYear: parsed?.year || 0,
+        securityCode: values.cvv,
+        cardholderName: `${firstName} ${lastName}`.trim() || 'Card Holder',
+        customer: {
+          firstName,
+          lastName,
+          email: searchParams.get('email') || '',
+          phone: searchParams.get('phone') || '',
+          addressLine1: searchParams.get('address') || '',
+          city: searchParams.get('city') || '',
+          state: searchParams.get('state') || '',
+          countryCode: searchParams.get('country') || 'US',
+          postalCode: searchParams.get('zip') || '',
+        },
+        redirectUrl: getPaymentReturnUrl(),
+        source: searchParams.get('source') || 'link',
+        token: paymentLinkId,
       };
 
-      // Process payment via API (production); same payload shape for sandbox/card with returnUrl
+      const merchantProfileId =
+        paymentLinkData.merchantProfileId ??
+        paymentLinkData.merchant_profile_id ??
+        searchParams.get('merchantProfileId');
+      if (merchantProfileId != null && merchantProfileId !== '') {
+        paymentPayload.merchantProfileId = Number(merchantProfileId);
+      }
+
       const response = await http.post('/api/v1/production/card', paymentPayload);
 
       // Check if 3DS redirect is required
       if (response.status === 'REDIRECT' && response.is3DS) {
         toast.info('Redirecting for 3D Secure authentication...');
-        // Redirect to 3DS URL
         window.location.href = response.is3DS;
         return;
       }
 
-      // Check if payment was successful
       const isSuccess = response.success === true && response.status === 'SUCCESS';
+      const paymentData = response.data ?? response;
+      const transactionId =
+        paymentData.transactionId ??
+        paymentData.transaction_id ??
+        paymentData.id ??
+        response.transactionId ??
+        '';
+      const amount =
+        paymentData.amount ??
+        searchParams.get('amount') ??
+        paymentLinkData?.amount ??
+        '';
+      const currency =
+        paymentData.currencyCode ??
+        paymentData.currency ??
+        paymentLinkData?.currency ??
+        '';
+      const resolvedOrderRef =
+        paymentData.orderReference ?? orderReference;
 
-      if (isSuccess && response.data) {
-        const paymentData = response.data;
-        const amount = paymentData.amount || paymentLinkData?.amount || '';
-        const currency = paymentData.currency || paymentLinkData?.currency || '';
-        const transactionId =
-          paymentData.transactionId ??
-          paymentData.transaction_id ??
-          paymentData.id ??
-          '';
-
+      if (isSuccess) {
         toast.success('Payment processed successfully!', {
           description: 'Your payment has been completed.',
         });
@@ -257,6 +278,7 @@ export function CardForm() {
         const queryParams = new URLSearchParams({
           status: 'success',
           ...(transactionId && { transactionId: String(transactionId) }),
+          ...(resolvedOrderRef && { orderReference: String(resolvedOrderRef) }),
           ...(amount && { amount: String(amount) }),
           ...(currency && { currency: String(currency) }),
         });
