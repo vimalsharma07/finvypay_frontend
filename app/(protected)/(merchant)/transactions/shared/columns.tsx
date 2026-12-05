@@ -10,6 +10,7 @@ import {
   formatTransactionDate,
   formatTransactionAmount,
   getTransactionStatusOverride,
+  TRANSACTION_RESULT_LABELS,
 } from './utils';
 import { CheckCircle2, Clock, XCircle, AlertCircle, Copy, Check, Ban, RotateCcw } from 'lucide-react';
 import React, { useState } from 'react';
@@ -209,12 +210,12 @@ export function getTransactionColumns(
         const tip = message && message.length > 0 ? message : 'No message available';
 
         const map = {
-          0: { label: 'Pending', icon: Clock, className: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400' },
-          1: { label: 'Approved', icon: CheckCircle2, className: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300' },
-          2: { label: 'Failed', icon: XCircle, className: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300' },
-          3: { label: 'Blocked', icon: XCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
-          4: { label: 'Abandoned', icon: AlertCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
-          5: { label: 'Redirected', icon: AlertCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
+          0: { label: TRANSACTION_RESULT_LABELS[0], icon: Clock, className: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400' },
+          1: { label: TRANSACTION_RESULT_LABELS[1], icon: CheckCircle2, className: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300' },
+          2: { label: TRANSACTION_RESULT_LABELS[2], icon: XCircle, className: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300' },
+          3: { label: TRANSACTION_RESULT_LABELS[3], icon: XCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
+          4: { label: TRANSACTION_RESULT_LABELS[4], icon: AlertCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
+          5: { label: TRANSACTION_RESULT_LABELS[5], icon: AlertCircle, className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300' },
         } as const;
 
         const override = getTransactionStatusOverride(row.original);

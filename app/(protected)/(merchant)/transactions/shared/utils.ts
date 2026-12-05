@@ -21,9 +21,19 @@ export function getTransactionStatusOverride(
 
 /**
  * Transaction status mapping (API sends numeric status)
- * PENDING = 0, SUCCESS = 1, FAILED = 2, BLOCKED = 3, ABANDONED = 4, REDIRECTED = 5
+ * 0=PENDING, 1=SUCCESS, 2=FAILED, 3=BLOCKED, 4=ABANDONED, 5=REDIRECTED
+ * Labels are frontend display names only — codes stay unchanged.
  * chargebackDate / refundDate override the numeric status in the UI.
  */
+export const TRANSACTION_RESULT_LABELS: Record<number, string> = {
+  0: 'Awaiting',
+  1: 'Cleared',
+  2: 'Declined',
+  3: 'Held',
+  4: 'Dropped',
+  5: 'Routed',
+};
+
 export function formatTransactionStatus(
   status: number,
   options?: TransactionStatusOverride
@@ -43,12 +53,12 @@ export function formatTransactionStatus(
     number,
     { label: string; variant: 'primary' | 'success' | 'destructive' | 'warning' | 'secondary' }
   > = {
-    0: { label: 'Pending', variant: 'warning' },
-    1: { label: 'Success', variant: 'success' },
-    2: { label: 'Failed', variant: 'destructive' },
-    3: { label: 'Blocked', variant: 'destructive' },
-    4: { label: 'Abandoned', variant: 'secondary' },
-    5: { label: 'Redirected', variant: 'secondary' },
+    0: { label: TRANSACTION_RESULT_LABELS[0], variant: 'warning' },
+    1: { label: TRANSACTION_RESULT_LABELS[1], variant: 'success' },
+    2: { label: TRANSACTION_RESULT_LABELS[2], variant: 'destructive' },
+    3: { label: TRANSACTION_RESULT_LABELS[3], variant: 'destructive' },
+    4: { label: TRANSACTION_RESULT_LABELS[4], variant: 'secondary' },
+    5: { label: TRANSACTION_RESULT_LABELS[5], variant: 'secondary' },
   };
   return statusMap[status] || { label: `Status ${status}`, variant: 'secondary' as const };
 }
