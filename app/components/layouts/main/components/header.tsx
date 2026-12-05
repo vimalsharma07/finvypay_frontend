@@ -278,7 +278,8 @@ export function Header() {
             <Link href="/profile-selection" className="hidden sm:inline-flex">
               <Badge
                 variant="outline"
-                className="whitespace-nowrap border border-amber-200 bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-200"
+                className="max-w-[10rem] truncate rounded-lg border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 shadow-none transition-colors hover:border-sky-300 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/60"
+                title={merchantLabel}
               >
                 {merchantLabel}
               </Badge>

@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Check, Loader2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import {
   getMerchantProfiles,
@@ -11,6 +11,8 @@ import {
   type MerchantProfileListResponse,
 } from '@/lib/services/user/merchant-profile';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import { Container } from '@/components/common/container';
 
 function resolveFullUser(user: any) {
   if (user?.merchantProfiles || user?.industry) return user;
@@ -23,16 +25,22 @@ function resolveFullUser(user: any) {
   }
 }
 
+function profileLabel(profile: any, fallback = 'Workspace') {
+  return profile?.industryName || profile?.merchantProfileName || fallback;
+}
+
 export default function UserProfileSelectionPage() {
   const { user } = useAuth();
   const router = useRouter();
 
   const fullUser = useMemo(() => resolveFullUser(user), [user]);
   const [profilesFromApi, setProfilesFromApi] = useState<Array<any>>([]);
+  const [loading, setLoading] = useState(true);
   const [switchingProfileId, setSwitchingProfileId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadProfiles = async () => {
+      setLoading(true);
       try {
         const resp = await getMerchantProfiles();
         if (resp.status === 200) {
@@ -43,6 +51,8 @@ export default function UserProfileSelectionPage() {
         }
       } catch {
         // ignore and fall back to user data
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -51,11 +61,8 @@ export default function UserProfileSelectionPage() {
 
   const handleSwitchProfile = async (profile: any) => {
     const id = profile?.id;
-    if (!id) return;
-    if (profile.isPrimary) {
-      // Already primary, nothing to do
-      return;
-    }
+    if (!id || profile.isPrimary) return;
+
     try {
       setSwitchingProfileId(String(id));
       const resp = await setPrimaryMerchantProfile(id);
@@ -63,8 +70,8 @@ export default function UserProfileSelectionPage() {
         toast.error(resp.error || 'Failed to switch profile');
         return;
       }
-      toast.success('Profile switched successfully');
-      // Refetch profiles to refresh primary state and sync local user cache
+      toast.success('Active workspace updated');
+
       const refreshed = await getMerchantProfiles();
       if (refreshed.status === 200) {
         const payload = refreshed.data as MerchantProfileListResponse | undefined;
@@ -72,7 +79,6 @@ export default function UserProfileSelectionPage() {
           const updatedProfiles = payload.data;
           setProfilesFromApi(updatedProfiles);
 
-          // Update localStorage user.merchantProfiles so getUserProfileId sees the new primary
           if (typeof window !== 'undefined') {
             try {
               const raw = localStorage.getItem('user');
@@ -88,9 +94,7 @@ export default function UserProfileSelectionPage() {
         }
       }
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : 'Failed to switch profile',
-      );
+      toast.error(error instanceof Error ? error.message : 'Failed to switch profile');
     } finally {
       setSwitchingProfileId(null);
     }
@@ -103,71 +107,130 @@ export default function UserProfileSelectionPage() {
 
   const fallbackPrimaryProfile = useMemo(() => {
     const profiles = fullUser?.merchantProfiles;
-    if (profiles?.length) {
-      return profiles.find((p: any) => p?.isPrimary) ?? profiles[0];
-    }
+    if (profiles?.length) return profiles.find((p: any) => p?.isPrimary) ?? profiles[0];
     return null;
   }, [fullUser]);
 
-  const primaryNameFromApi =
-    (primaryFromApi as any)?.industryName || primaryFromApi?.merchantProfileName;
+  const fallbackCards = useMemo(() => {
+    if (profilesFromApi.length) return profilesFromApi;
+    const profiles = fullUser?.merchantProfiles;
+    if (profiles?.length) return profiles;
+    return [
+      {
+        id: 'fallback',
+        isPrimary: true,
+        industryName:
+          fallbackPrimaryProfile?.industry?.name ||
+          fullUser?.industry?.name ||
+          'Workspace',
+      },
+    ];
+  }, [profilesFromApi, fullUser, fallbackPrimaryProfile]);
 
-  const fallbackProfileName =
-    fallbackPrimaryProfile?.industry?.name ||
-    fullUser?.industry?.name ||
-    'Profile';
-
-  const profileName = primaryNameFromApi || fallbackProfileName;
-  const profileInitial = profileName?.[0]?.toUpperCase() || 'P';
+  const activeName = profileLabel(
+    primaryFromApi || fallbackPrimaryProfile || fallbackCards[0],
+    'Workspace',
+  );
 
   return (
-    <div className="min-h-[70vh] flex flex-col items-center justify-center gap-8 px-4 text-center">
-      <div className="space-y-2">
-        <h1 className="text-3xl sm:text-4xl font-bold">What&apos;s your primary profile?</h1>
-        <p className="text-muted-foreground">Confirm your primary business profile to continue.</p>
-      </div>
-
-      {profilesFromApi.length > 0 ? (
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-          {profilesFromApi.map((profile: any) => {
-            const name = profile.industryName || profile.merchantProfileName || 'Profile';
-            const initial = name?.[0]?.toUpperCase() || 'P';
-            return (
-              <Card
-                key={profile.id}
-                onClick={() => handleSwitchProfile(profile)}
-                className={`w-40 h-48 flex flex-col items-center justify-center gap-3 border-primary/20 cursor-pointer transition-transform hover:-translate-y-0.5 ${
-                  profile.isPrimary ? 'bg-primary/5' : 'bg-muted/10'
-                }`}
-              >
-                <div className="w-24 h-24 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-4xl font-bold">
-                  {initial}
-                </div>
-                <div className="text-sm font-medium">
-                  {name}
-                  {switchingProfileId === String(profile.id) && ' · Updating...'}
-                </div>
-              </Card>
-            );
-          })}
+    <Container className="py-8 lg:py-10">
+      <div className="mx-auto max-w-3xl">
+        <div className="mb-6 overflow-hidden rounded-2xl border border-sky-100 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_52%,#ecfeff_100%)] px-5 py-5 dark:border-sky-900/40 dark:bg-[linear-gradient(135deg,#0c1929_0%,#0f172a_55%,#083344_100%)]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-300">
+            Workspace
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-800 dark:text-slate-50">
+            Choose active profile
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Pick the business profile to use across payments and reports.
+            {activeName ? (
+              <>
+                {' '}
+                Current: <span className="font-medium text-sky-700 dark:text-sky-300">{activeName}</span>
+              </>
+            ) : null}
+          </p>
         </div>
-      ) : (
-        <Card className="w-40 h-48 flex flex-col items-center justify-center gap-3 border-primary/20 bg-primary/5">
-          <div className="w-24 h-24 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-4xl font-bold">
-            {profileInitial}
+
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-16 text-sm text-slate-500 dark:border-slate-800 dark:bg-card">
+            <Loader2 className="size-4 animate-spin text-sky-500" />
+            Loading profiles...
           </div>
-          <div className="text-sm font-medium">{profileName}</div>
-        </Card>
-      )}
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {fallbackCards.map((profile: any) => {
+              const name = profileLabel(profile);
+              const initial = name?.[0]?.toUpperCase() || 'W';
+              const isPrimary = Boolean(profile.isPrimary);
+              const isSwitching = switchingProfileId === String(profile.id);
 
-      <div className="space-y-3">
-        <Button size="lg" onClick={() => router.push('/dashboard')}>
-          Continue
-        </Button>
-        <div className="text-xs text-muted-foreground">
-          Need to change profile? Manage profiles from your account settings.
+              return (
+                <button
+                  key={profile.id}
+                  type="button"
+                  onClick={() => handleSwitchProfile(profile)}
+                  disabled={isPrimary || isSwitching || profile.id === 'fallback'}
+                  className={cn(
+                    'rounded-xl border p-4 text-left transition-all',
+                    isPrimary
+                      ? 'border-sky-300 bg-sky-50/70 shadow-[0_10px_28px_-18px_rgba(14,165,233,0.45)] dark:border-sky-700 dark:bg-sky-950/30'
+                      : 'border-slate-200 bg-white hover:border-sky-200 hover:bg-sky-50/40 dark:border-slate-800 dark:bg-card dark:hover:border-sky-800',
+                    (isPrimary || profile.id === 'fallback') && 'cursor-default',
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={cn(
+                        'inline-flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-semibold',
+                        isPrimary
+                          ? 'bg-sky-500 text-white'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-300',
+                      )}
+                    >
+                      {initial}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          {name}
+                        </p>
+                        {isPrimary && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                            <Check className="size-3" />
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {isSwitching
+                          ? 'Updating...'
+                          : isPrimary
+                            ? 'Currently selected workspace'
+                            : 'Tap to make this your active profile'}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-slate-500">
+            You can switch again anytime from this page.
+          </p>
+          <Button
+            onClick={() => router.push('/dashboard')}
+            className="gap-1.5 rounded-lg bg-sky-500 text-white hover:bg-sky-600"
+          >
+            Continue to dashboard
+            <ArrowRight className="size-4" />
+          </Button>
         </div>
       </div>
-    </div>
+    </Container>
   );
 }
