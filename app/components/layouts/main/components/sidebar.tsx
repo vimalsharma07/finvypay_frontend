@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils';
 import { useSettings } from '@/providers/settings-provider';
 import { SidebarHeader } from './sidebar-header';
 import { SidebarMenuClient } from './sidebar-menu-client';
-import { SidebarMerchantFooter } from './sidebar-merchant-footer';
 
 export function Sidebar() {
   const { settings } = useSettings();
@@ -28,7 +27,6 @@ export function Sidebar() {
           <SidebarMenuClient />
         </div>
       </div>
-      <SidebarMerchantFooter />
     </div>
   );
 }

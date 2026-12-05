@@ -51,9 +51,8 @@ export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent
         className="w-64 overflow-hidden rounded-xl border-sky-100 p-0 shadow-[0_12px_30px_-16px_rgba(14,165,233,0.35)] dark:border-sky-900/40"
-        side="top"
-        align="start"
-        sideOffset={10}
+        side="bottom"
+        align="end"
       >
         <div className="flex items-center gap-2.5 border-b border-sky-50 bg-sky-50/50 px-3 py-3 dark:border-sky-900/40 dark:bg-sky-950/20">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-sky-200 bg-sky-100 text-sm font-semibold uppercase text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300">
