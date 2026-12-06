@@ -46,10 +46,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { TableActionButtons } from './components/table-action-buttons';
 import { SearchInput } from './components/search-input';
 import { DynamicAddCardDialog, DynamicEditCardDialog } from '@/components/dialogs';
 import { modernTableLayout, modernTableClassNames, modernTableCardClasses } from '@/app/(protected)/components/table-comp';
+
+/** Same Success pill as transactions Result */
+const SUCCESS_PILL =
+  'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300';
 
 export function UserTrustedCardsPageContent({ addDialogOpen, onAddDialogOpenChange }: { addDialogOpen?: boolean; onAddDialogOpenChange?: (open: boolean) => void }) {
   const [cardWhitelist, setCardWhitelist] = useState<CardWhitelist[]>([]);
@@ -245,6 +250,23 @@ export function UserTrustedCardsPageContent({ addDialogOpen, onAddDialogOpenChan
             </div>
           );
         },
+      },
+      {
+        id: 'status',
+        header: ({ column }) => (
+          <DataGridColumnHeader column={column} title="State" />
+        ),
+        cell: () => (
+          <Badge
+            variant="outline"
+            size="sm"
+            className={`rounded-md border px-2 py-0.5 font-medium shadow-none ${SUCCESS_PILL}`}
+          >
+            Success
+          </Badge>
+        ),
+        enableSorting: false,
+        size: 110,
       },
       {
         id: 'actions',

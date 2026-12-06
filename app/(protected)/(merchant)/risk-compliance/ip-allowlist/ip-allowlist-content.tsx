@@ -73,13 +73,14 @@ const STATUS_LABEL: Record<string, string> = {
   rejected: 'Declined',
 };
 
-const STATUS_BADGE: Record<
-  string,
-  { variant: 'success' | 'warning' | 'destructive' | 'info'; className?: string }
-> = {
-  approved: { variant: 'success' },
-  pending: { variant: 'warning' },
-  rejected: { variant: 'destructive' },
+/** Match transactions Result Success (sky) — display only */
+const STATUS_PILL: Record<string, string> = {
+  approved:
+    'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-300',
+  pending:
+    'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400',
+  rejected:
+    'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300',
 };
 
 function statusKey(status?: string | null) {
@@ -284,9 +285,16 @@ export function UserIpAllowlistPageContent({
         ),
         cell: ({ row }) => {
           const key = statusKey(row.original.status);
-          const tone = STATUS_BADGE[key] || { variant: 'info' as const };
           return (
-            <Badge variant={tone.variant} appearance="light" className="rounded-lg">
+            <Badge
+              variant="outline"
+              size="sm"
+              className={cn(
+                'rounded-md border px-2 py-0.5 font-medium shadow-none',
+                STATUS_PILL[key] ||
+                  'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300',
+              )}
+            >
               {statusLabel(row.original.status)}
             </Badge>
           );
