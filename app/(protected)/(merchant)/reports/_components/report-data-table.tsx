@@ -13,13 +13,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { modernTableCardClasses } from '@/app/(protected)/components/table-comp';
+import { cn } from '@/lib/utils';
 
 export interface ReportDataTableProps {
   data: unknown;
   loading: boolean;
   title: string;
   emptyMessage?: string;
-  /** Report slug for column label overrides (e.g. transaction-summary) */
+  /** Report slug for column label overrides */
   reportSlug?: string;
 }
 
@@ -29,10 +30,11 @@ function isDateLike(value: unknown): boolean {
   return !Number.isNaN(d.getTime()) && value.length >= 8;
 }
 
-/** Format as currency only for amount fields; count/percentage stay numeric */
 function isAmountKey(key: string): boolean {
   const lower = key.toLowerCase();
-  if (lower.includes('count') || lower.includes('percentage') || lower.includes('percent')) return false;
+  if (lower.includes('count') || lower.includes('percentage') || lower.includes('percent')) {
+    return false;
+  }
   return (
     lower.includes('amount') ||
     lower.includes('price') ||
@@ -53,8 +55,8 @@ function isNumericColumn(key: string): boolean {
   );
 }
 
-/** Short labels for transaction-summary to avoid wrapped headers */
-const TRANSACTION_SUMMARY_LABELS: Record<string, string> = {
+/** Short labels for transaction-summary shaped responses */
+const SUMMARY_LABELS: Record<string, string> = {
   currency: 'Currency',
   totaltransactioncount: 'Txns',
   totalsuccesscount: 'Success #',
@@ -71,28 +73,40 @@ const TRANSACTION_SUMMARY_LABELS: Record<string, string> = {
   declinepercentage: 'Decline %',
 };
 
+const SUMMARY_SLUGS = new Set(['transaction-summary', 'bin-wise-transaction']);
+
 function getColumnLabel(key: string, reportSlug?: string): string {
-  if (reportSlug === 'transaction-summary') {
-    const normalized = key.toLowerCase().replace(/_/g, '');
-    const short = TRANSACTION_SUMMARY_LABELS[normalized];
+  if (reportSlug && SUMMARY_SLUGS.has(reportSlug)) {
+    const short = SUMMARY_LABELS[key.toLowerCase().replace(/_/g, '')];
     if (short) return short;
   }
   return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function formatCellValue(value: unknown, key: string): string {
+function formatCellValue(
+  value: unknown,
+  key: string,
+  row: Record<string, unknown>,
+): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'number') {
     if (isAmountKey(key)) {
-      return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'USD',
-        minimumFractionDigits: 2,
-      }).format(value);
+      const currency =
+        typeof row.currency === 'string' && row.currency.length === 3
+          ? row.currency.toUpperCase()
+          : 'USD';
+      try {
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency,
+          minimumFractionDigits: 2,
+        }).format(value);
+      } catch {
+        return `${currency} ${value.toLocaleString()}`;
+      }
     }
-    const lower = key.toLowerCase();
-    if (lower.includes('percent')) {
+    if (key.toLowerCase().includes('percent')) {
       return `${value.toLocaleString()}%`;
     }
     return value.toLocaleString();
@@ -116,25 +130,26 @@ export function ReportDataTable({
 }: ReportDataTableProps) {
   const { rows, columns } = useMemo(() => {
     if (!Array.isArray(data) || data.length === 0) {
-      return { rows: [], columns: [] as string[] };
+      return { rows: [] as Record<string, unknown>[], columns: [] as string[] };
     }
     const first = data[0];
     if (typeof first !== 'object' || first === null) {
-      return { rows: [], columns: [] as string[] };
+      return { rows: [] as Record<string, unknown>[], columns: [] as string[] };
     }
-    const cols = Object.keys(first as Record<string, unknown>);
-    const rows = data as Record<string, unknown>[];
-    return { rows, columns: cols };
+    return {
+      rows: data as Record<string, unknown>[],
+      columns: Object.keys(first as Record<string, unknown>),
+    };
   }, [data]);
 
   if (loading) {
     return (
-      <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-        <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-          <CardTitle>{title}</CardTitle>
+      <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
+        <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 py-3 dark:border-sky-900/40 dark:bg-sky-950/20">
+          <CardTitle className="text-base">{title}</CardTitle>
         </CardHeader>
-        <div className="flex items-center justify-center p-5 py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="flex items-center justify-center py-14">
+          <Loader2 className="h-6 w-6 animate-spin text-sky-500" />
         </div>
       </Card>
     );
@@ -142,11 +157,12 @@ export function ReportDataTable({
 
   if (rows.length === 0) {
     return (
-      <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-        <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-          <CardTitle>{title}</CardTitle>
+      <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
+        <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 py-3 dark:border-sky-900/40 dark:bg-sky-950/20">
+          <CardTitle className="text-base">{title}</CardTitle>
         </CardHeader>
-        <div className="flex flex-col items-center justify-center p-5 py-12 text-center">
+        <div className="flex flex-col items-center justify-center gap-1 py-14 text-center">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">No rows yet</p>
           <p className="text-sm text-muted-foreground">{emptyMessage}</p>
         </div>
       </Card>
@@ -154,23 +170,25 @@ export function ReportDataTable({
   }
 
   return (
-    <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm ring-1 ring-sky-500/5 dark:border-sky-900/40">
-      <CardHeader className="border-b border-sky-100/80 bg-sky-50/40 dark:border-sky-900/40 dark:bg-sky-950/20">
-        <CardTitle>{title}</CardTitle>
+    <Card className="overflow-hidden rounded-2xl border-sky-100 shadow-sm dark:border-sky-900/40">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-sky-100/80 bg-sky-50/40 py-3 dark:border-sky-900/40 dark:bg-sky-950/20">
+        <CardTitle className="text-base">{title}</CardTitle>
+        <span className="rounded-lg bg-white/80 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-800">
+          {rows.length} {rows.length === 1 ? 'row' : 'rows'}
+        </span>
       </CardHeader>
       <CardTable className={modernTableCardClasses.table}>
         <ScrollArea className="w-full">
-          <table className="w-full caption-bottom text-foreground text-sm border-collapse">
+          <table className="w-full border-collapse text-sm text-foreground">
             <TableHeader>
-              <TableRow className="hover:bg-transparent border-b bg-sky-50/50 dark:bg-sky-950/20">
+              <TableRow className="border-b bg-sky-50/50 hover:bg-transparent dark:bg-sky-950/20">
                 {columns.map((col) => (
                   <TableHead
                     key={col}
-                    className={
-                      isNumericColumn(col)
-                        ? 'text-right font-medium text-foreground whitespace-nowrap py-3 px-4'
-                        : 'text-left font-medium text-foreground whitespace-nowrap py-3 px-4'
-                    }
+                    className={cn(
+                      'whitespace-nowrap px-4 py-3 font-medium text-foreground',
+                      isNumericColumn(col) ? 'text-right' : 'text-left',
+                    )}
                   >
                     {getColumnLabel(col, reportSlug)}
                   </TableHead>
@@ -186,13 +204,12 @@ export function ReportDataTable({
                   {columns.map((col) => (
                     <TableCell
                       key={col}
-                      className={
-                        isNumericColumn(col)
-                          ? 'text-right tabular-nums py-3 px-4'
-                          : 'text-left py-3 px-4'
-                      }
+                      className={cn(
+                        'px-4 py-3',
+                        isNumericColumn(col) ? 'text-right tabular-nums' : 'text-left',
+                      )}
                     >
-                      {formatCellValue((row as Record<string, unknown>)[col], col)}
+                      {formatCellValue(row[col], col, row)}
                     </TableCell>
                   ))}
                 </TableRow>

@@ -27,7 +27,7 @@ export function getTransactionStatusOverride(
  */
 export const TRANSACTION_RESULT_LABELS: Record<number, string> = {
   0: 'Awaiting',
-  1: 'Cleared',
+  1: 'Success',
   2: 'Declined',
   3: 'Held',
   4: 'Dropped',

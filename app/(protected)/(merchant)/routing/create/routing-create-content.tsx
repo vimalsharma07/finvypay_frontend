@@ -38,7 +38,7 @@ import {
 import { formatConnectorLabel } from '@/lib/utils/connector-display';
 import type { Option } from '@/lib/types/common-types';
 import { useAuth } from '@/hooks/use-auth';
-import { getUserProfileId } from '@/lib/services/user/merchant-profile';
+import { resolveUserProfileId } from '@/lib/services/user/merchant-profile';
 import { fetchListOfCurrencies, fetchListOfCountries } from '@/lib/fetch/fetch-options';
 import {
   ROUTE_CONDITION_CATEGORIES,
@@ -66,11 +66,8 @@ export function RoutingCreateContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const urlProfileId = searchParams.get('profileId');
-  
-  // Get profileId using the centralized utility function
-  const resolvedProfileId = getUserProfileId(urlProfileId, user);
-  const [profileId, setProfileId] = useState<string | null>(resolvedProfileId);
-  const [profileIdResolved, setProfileIdResolved] = useState(!!resolvedProfileId);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [profileIdResolved, setProfileIdResolved] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [acquirerAccounts, setAcquirerAccounts] = useState<UserAcquirerAccount[]>([]);
@@ -109,22 +106,20 @@ export function RoutingCreateContent() {
   const watchedSplitEnable = watch('splitEnable');
   const [, startTransition] = useTransition();
 
-  // Resolve profileId when user data becomes available
+  // Resolve profileId: URL / session / user / API (do not mark resolved until done)
   useEffect(() => {
-    if (profileIdResolved) {
-      return;
-    }
-
-    // Get profileId using the utility function
-    const resolved = getUserProfileId(urlProfileId, user);
-    if (resolved) {
+    let cancelled = false;
+    setProfileIdResolved(false);
+    (async () => {
+      const resolved = await resolveUserProfileId(urlProfileId, user);
+      if (cancelled) return;
       setProfileId(resolved);
       setProfileIdResolved(true);
-    } else {
-      // If still no profileId after user data is available, mark as resolved
-      setProfileIdResolved(true);
-    }
-  }, [user, urlProfileId, profileIdResolved]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, urlProfileId]);
 
   // Update form when profileId changes
   useEffect(() => {

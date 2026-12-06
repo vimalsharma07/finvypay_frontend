@@ -12,6 +12,7 @@ import { Container } from '@/components/common/container';
 import { PageSkeleton } from '@/components/ui/skeletons';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { getActiveMerchantProfileId } from '@/lib/services/user/merchant-profile';
 
 const UserCascadingPageContent = dynamic(
   () => import('./cascading-content').then(mod => ({ default: mod.UserCascadingPageContent })),
@@ -37,7 +38,12 @@ export default function UserCascadingPage() {
             <Button
               variant="primary"
               className="rounded-xl shadow-sm shadow-sky-500/20"
-              onClick={() => router.push('/cascading/create')}
+              onClick={() => {
+                const profileId = getActiveMerchantProfileId();
+                router.push(
+                  profileId ? `/cascading/create?profileId=${profileId}` : '/cascading/create',
+                );
+              }}
             >
               <Plus className="h-4 w-4" />
               Add Failover

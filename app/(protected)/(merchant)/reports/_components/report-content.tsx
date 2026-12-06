@@ -63,21 +63,21 @@ export function ReportContent({ config }: ReportContentProps) {
 
   return (
     <div className="min-w-0 space-y-4">
-      <div className="relative overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_55%,#e0f2fe_100%)] p-4 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_55%,#082f49_100%)]">
+      <div className="rounded-2xl border border-sky-200/70 bg-linear-to-r from-sky-50 via-white to-slate-50 px-4 py-3 dark:border-sky-900/40 dark:from-sky-950/40 dark:via-slate-950 dark:to-slate-950">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700/80 dark:text-sky-300/80">
-              Insights
+              Date range
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pick a date range to refresh this report view.
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Refresh {config.title.toLowerCase()} for the selected window.
             </p>
           </div>
           <DateRangeFilter
             value={dateRange}
             onChange={setDateRange}
             defaultRange={defaultDateRange()}
-            placeholder="Select from and to date"
+            placeholder="From — To"
             numberOfMonths={2}
           />
         </div>
@@ -87,7 +87,7 @@ export function ReportContent({ config }: ReportContentProps) {
         loading={loading}
         title={config.title}
         reportSlug={config.slug}
-        emptyMessage="No data available for the selected date range"
+        emptyMessage="No data for this date range"
       />
     </div>
   );

@@ -114,7 +114,7 @@ const BASE_USER_MENU: MenuConfig = [
     children: [
       { title: 'Turnover Pulse', path: '/reports/merchant-turnover', submodule: 'Reports' },
       { title: 'Payment Snapshot', path: '/reports/transaction-summary', submodule: 'Reports' },
-      { title: 'BIN Pulse', path: '/reports/bin-wise-transaction', submodule: 'Reports' },
+      { title: 'Transactions Report', path: '/reports/bin-wise-transaction', submodule: 'Reports' },
     ],
   },
   {

@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { X, Trash2, Save, LoaderCircleIcon, Pencil } from 'lucide-react';
+import { X, Trash2, Save, LoaderCircleIcon, Pencil, Search } from 'lucide-react';
 import { Container } from '@/components/common/container';
 import { TableActionMenu, TableActionMenuItem } from '@/app/(protected)/components/table-action-menu';
 import {
@@ -44,7 +44,6 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Search } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,7 +66,38 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { DynamicAddIpDialog } from '@/components/dialogs';
 
-export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChange }: { addDialogOpen?: boolean; onAddDialogOpenChange?: (open: boolean) => void }) {
+/** Display labels only — API values stay approved / pending / rejected */
+const STATUS_LABEL: Record<string, string> = {
+  approved: 'Success',
+  pending: 'Pending',
+  rejected: 'Declined',
+};
+
+const STATUS_BADGE: Record<
+  string,
+  { variant: 'success' | 'warning' | 'destructive' | 'info'; className?: string }
+> = {
+  approved: { variant: 'success' },
+  pending: { variant: 'warning' },
+  rejected: { variant: 'destructive' },
+};
+
+function statusKey(status?: string | null) {
+  return (status || '').toLowerCase();
+}
+
+function statusLabel(status?: string | null) {
+  const key = statusKey(status);
+  return STATUS_LABEL[key] || status || '—';
+}
+
+export function UserIpAllowlistPageContent({
+  addDialogOpen,
+  onAddDialogOpenChange,
+}: {
+  addDialogOpen?: boolean;
+  onAddDialogOpenChange?: (open: boolean) => void;
+}) {
   const [ipWhitelist, setIpWhitelist] = useState<IpWhitelist[]>([]);
   const [loading, setLoading] = useState(true);
   const [meta, setMeta] = useState<CursorPaginationMeta | null>(null);
@@ -80,20 +110,14 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
   const [editIp, setEditIp] = useState('');
   const [internalAddDialogOpen, setInternalAddDialogOpen] = useState(false);
   const [adding, setAdding] = useState(false);
-  
-  // Use prop if provided, otherwise use internal state
+
   const addDialogOpenState = addDialogOpen !== undefined ? addDialogOpen : internalAddDialogOpen;
   const setAddDialogOpen = onAddDialogOpenChange || setInternalAddDialogOpen;
 
-  const { requestCursor, reset: resetCursor, goNext, goPrev, canGoPrev } =
-    useCursorPagination();
+  const { requestCursor, reset: resetCursor, goNext, goPrev, canGoPrev } = useCursorPagination();
   const [limit, setLimit] = useState(20);
-
-  // Sorting state
-  const [sortBy, setSortBy] = useState<string>('createdAt');
+  const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'ASC' | 'DESC'>('DESC');
-
-  // Search state
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchIpWhitelist = useCallback(
@@ -105,28 +129,26 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
     ) => {
       setLoading(true);
       try {
-        const params = {
+        const response = await getUserIpWhitelist({
           ...(cursor ? { cursor } : {}),
           limit: pageLimit,
           sortBy: sortField,
           sortOrder: sortDir,
-        };
-
-        const response = await getUserIpWhitelist(params);
+        });
         handleApiResponse<IpWhitelistListResponse>(response, {
           onSuccess: (data) => {
             if (data?.success && Array.isArray(data.data)) {
               setIpWhitelist(data.data);
               setMeta(data.meta ?? null);
             } else {
-              toast.error('Failed to fetch IP whitelist - invalid response structure');
+              toast.error('Could not load network gate entries');
             }
           },
           onError: (errorMessage) => {
-            toast.error(errorMessage || 'Failed to fetch IP whitelist');
+            toast.error(errorMessage || 'Could not load network gate entries');
           },
         });
-      } catch (error) {
+      } catch {
         toast.error('An unexpected error occurred');
       } finally {
         setLoading(false);
@@ -139,16 +161,14 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
     fetchIpWhitelist(requestCursor, limit, sortBy, sortOrder);
   }, [fetchIpWhitelist, requestCursor, limit, sortBy, sortOrder]);
 
-  // Filter data based on search query (client-side)
   const filteredData = useMemo(() => {
     if (!searchQuery) return ipWhitelist;
-
-    const searchLower = searchQuery.toLowerCase();
-    return ipWhitelist.filter(
-      (item) =>
-        item.ip?.toLowerCase().includes(searchLower) ||
-        item.status?.toLowerCase().includes(searchLower),
-    );
+    const q = searchQuery.toLowerCase();
+    return ipWhitelist.filter((item) => {
+      const raw = statusKey(item.status);
+      const label = statusLabel(item.status).toLowerCase();
+      return item.ip?.toLowerCase().includes(q) || raw.includes(q) || label.includes(q);
+    });
   }, [searchQuery, ipWhitelist]);
 
   const handleAddIp = async (ips: string[]) => {
@@ -157,21 +177,19 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
       const response = await createUserIpWhitelist({ ip: ips });
       handleApiResponse(response, {
         onSuccess: () => {
-          toast.success('IP addresses added successfully!');
+          toast.success('Address submitted for review');
           setAddDialogOpen(false);
           fetchIpWhitelist(requestCursor, limit, sortBy, sortOrder);
         },
         onError: (errorMessage) => {
-          toast.error(errorMessage || 'Failed to add IP addresses');
+          toast.error(errorMessage || 'Could not add address');
         },
-        onValidationError: (errors, messages) => {
-          console.error('Validation errors:', errors);
+        onValidationError: (_errors, messages) => {
           toast.error(Array.isArray(messages) ? messages.join(', ') : messages);
         },
       });
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
-      console.error('Add IP whitelist error:', error);
     } finally {
       setAdding(false);
     }
@@ -179,7 +197,7 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
 
   const handleUpdateIp = async () => {
     if (!ipToEdit || !editIp.trim()) {
-      toast.error('Please enter a valid IP address');
+      toast.error('Enter a valid IP address');
       return;
     }
 
@@ -188,23 +206,21 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
       const response = await updateUserIpWhitelist(ipToEdit.id, { ip: editIp.trim() });
       handleApiResponse(response, {
         onSuccess: () => {
-          toast.success('IP address updated successfully!');
+          toast.success('Address updated');
           setEditDialogOpen(false);
           setIpToEdit(null);
           setEditIp('');
           fetchIpWhitelist(requestCursor, limit, sortBy, sortOrder);
         },
         onError: (errorMessage) => {
-          toast.error(errorMessage || 'Failed to update IP address');
+          toast.error(errorMessage || 'Could not update address');
         },
-        onValidationError: (errors, messages) => {
-          console.error('Validation errors:', errors);
+        onValidationError: (_errors, messages) => {
           toast.error(Array.isArray(messages) ? messages.join(', ') : messages);
         },
       });
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
-      console.error('Update IP whitelist error:', error);
     } finally {
       setUpdating(false);
     }
@@ -218,48 +234,27 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
       const response = await deleteUserIpWhitelist(ipToDelete.id);
       handleApiResponse(response, {
         onSuccess: () => {
-          toast.success('IP whitelist entry deleted successfully!');
+          toast.success('Address removed');
           setDeleteDialogOpen(false);
           setIpToDelete(null);
           fetchIpWhitelist(requestCursor, limit, sortBy, sortOrder);
         },
         onError: (errorMessage) => {
-          toast.error(errorMessage || 'Failed to delete IP whitelist entry');
+          toast.error(errorMessage || 'Could not remove address');
         },
       });
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
-      console.error('Delete IP whitelist error:', error);
     } finally {
       setDeleting(false);
     }
   };
 
-  const handleOpenEditDialog = (ip: IpWhitelist) => {
-    setIpToEdit(ip);
-    setEditIp(ip.ip);
-    setEditDialogOpen(true);
-  };
-
-  // Table state
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: 'createdAt', desc: true }, // Default sort
-  ]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'createdAt', desc: true }]);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 20,
   });
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setLimit(newPageSize);
-    resetCursor();
-  };
-
-  const handleSortChange = (columnId: string, desc: boolean) => {
-    setSortBy(columnId);
-    setSortOrder(desc ? 'DESC' : 'ASC');
-    resetCursor();
-  };
 
   const handleCursorNext = useCallback(() => {
     if (meta?.nextCursor) goNext(meta.nextCursor);
@@ -274,36 +269,25 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
       {
         accessorKey: 'ip',
         header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="IP Address" />
+          <DataGridColumnHeader column={column} title="Address" />
         ),
-        cell: ({ row }) => {
-          return <div className="font-mono text-sm font-medium text-slate-700 dark:text-slate-300">{row.original.ip}</div>;
-        },
+        cell: ({ row }) => (
+          <div className="font-mono text-sm font-medium text-slate-700 dark:text-slate-300">
+            {row.original.ip}
+          </div>
+        ),
       },
       {
         accessorKey: 'status',
         header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="Link Status" />
+          <DataGridColumnHeader column={column} title="State" />
         ),
         cell: ({ row }) => {
-          const status = row.original.status?.toLowerCase();
-          let variant: 'success' | 'warning' | 'destructive' | 'info' = 'info';
-          let appearance: 'default' | 'light' = 'light';
-          
-          if (status === 'approved') {
-            variant = 'success';
-            appearance = 'light';
-          } else if (status === 'pending') {
-            variant = 'warning';
-            appearance = 'light';
-          } else if (status === 'rejected') {
-            variant = 'destructive';
-            appearance = 'light';
-          }
-          
+          const key = statusKey(row.original.status);
+          const tone = STATUS_BADGE[key] || { variant: 'info' as const };
           return (
-            <Badge variant={variant} appearance={appearance} className="rounded-lg capitalize">
-              {row.original.status}
+            <Badge variant={tone.variant} appearance="light" className="rounded-lg">
+              {statusLabel(row.original.status)}
             </Badge>
           );
         },
@@ -311,17 +295,21 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
       {
         id: 'actions',
         header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="Actions" />
+          <DataGridColumnHeader column={column} title="Manage" />
         ),
         cell: ({ row }) => {
           const actions: TableActionMenuItem<IpWhitelist>[] = [
             {
               label: 'Edit',
               icon: Pencil,
-              onClick: () => handleOpenEditDialog(row.original),
+              onClick: () => {
+                setIpToEdit(row.original);
+                setEditIp(row.original.ip);
+                setEditDialogOpen(true);
+              },
             },
             {
-              label: 'Delete',
+              label: 'Remove',
               icon: Trash2,
               onClick: () => {
                 setIpToDelete(row.original);
@@ -331,7 +319,6 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
               separator: true,
             },
           ];
-
           return <TableActionMenu row={row.original} actions={actions} />;
         },
         enableSorting: false,
@@ -350,38 +337,37 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
     manualSorting: true,
     pageCount: 1,
     onSortingChange: (updater) => {
-      const newSorting = typeof updater === 'function' ? updater(sorting) : updater;
-      setSorting(newSorting);
-      if (newSorting.length > 0) {
-        const sort = newSorting[0];
-        handleSortChange(sort.id, sort.desc);
+      const next = typeof updater === 'function' ? updater(sorting) : updater;
+      setSorting(next);
+      if (next.length > 0) {
+        setSortBy(next[0].id);
+        setSortOrder(next[0].desc ? 'DESC' : 'ASC');
+        resetCursor();
       }
     },
     onPaginationChange: (updater) => {
-      const newPagination = typeof updater === 'function' ? updater(pagination) : updater;
-      if (newPagination.pageSize !== pagination.pageSize) {
-        handlePageSizeChange(newPagination.pageSize);
-        setPagination({ pageIndex: 0, pageSize: newPagination.pageSize });
+      const next = typeof updater === 'function' ? updater(pagination) : updater;
+      if (next.pageSize !== pagination.pageSize) {
+        setLimit(next.pageSize);
+        resetCursor();
+        setPagination({ pageIndex: 0, pageSize: next.pageSize });
       } else {
-        setPagination(newPagination);
+        setPagination(next);
       }
     },
     getRowId: (row) => String(row.id),
-    state: {
-      sorting,
-      pagination,
-    },
+    state: { sorting, pagination },
   });
 
   return (
     <Fragment>
       <Container>
-        <div className="relative mb-4 overflow-hidden rounded-2xl border border-sky-200/70 bg-[linear-gradient(135deg,#f0f9ff_0%,#ffffff_55%,#e0f2fe_100%)] p-4 dark:border-sky-900/50 dark:bg-[linear-gradient(135deg,#0c1a24_0%,#0f172a_55%,#082f49_100%)]">
+        <div className="mb-4 rounded-2xl border border-sky-200/70 bg-linear-to-r from-sky-50 via-white to-slate-50 px-4 py-3 dark:border-sky-900/40 dark:from-sky-950/40 dark:via-slate-950 dark:to-slate-950">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-700/80 dark:text-sky-300/80">
-            Access control
+            Traffic filter
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Keep only trusted IPs linked to your workspace.
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Success entries are live. Pending waits for review.
           </p>
         </div>
 
@@ -395,33 +381,26 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
           <Card className={modernTableCardClasses.card}>
             <CardHeader className={modernTableCardClasses.header}>
               <CardHeading>
-                <div className="relative w-full max-w-lg my-2 group">
-                  <Search className={cn(
-                    "absolute left-4 top-1/2 -translate-y-1/2 z-10 pointer-events-none size-4.5 transition-all duration-200",
-                    searchQuery 
-                      ? "text-sky-600" 
-                      : "text-muted-foreground group-focus-within:text-sky-600"
-                  )} />
+                <div className="relative my-2 w-full max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder="Search trusted IPs..."
+                    placeholder="Find address or state…"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className={cn(
-                      "pl-11 pr-10 h-9 text-sm w-full rounded-xl",
-                      "bg-background border-sky-200/70",
-                      "focus-visible:border-sky-400/50 focus-visible:ring-sky-400/20",
-                      "transition-all duration-200",
-                      searchQuery && "border-sky-300 bg-sky-50/50"
+                      'h-9 rounded-xl border-sky-200/70 bg-background pl-10 pr-9 text-sm',
+                      'focus-visible:border-sky-400/50 focus-visible:ring-sky-400/20',
+                      searchQuery && 'border-sky-300 bg-sky-50/40',
                     )}
                   />
                   {searchQuery.length > 0 && (
                     <Button
                       mode="icon"
                       variant="ghost"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded-md hover:bg-muted/80 transition-colors"
+                      className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2"
                       onClick={() => setSearchQuery('')}
                     >
-                      <X className="size-3.5 text-muted-foreground hover:text-foreground" />
+                      <X className="size-3.5" />
                     </Button>
                   )}
                 </div>
@@ -446,30 +425,27 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
         </DataGrid>
       </Container>
 
-      {/* Edit IP Dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit IP Address</DialogTitle>
-            <DialogDescription>
-              Update the IP address for this allowlist entry.
-            </DialogDescription>
+            <DialogTitle>Update address</DialogTitle>
+            <DialogDescription>Change the IP for this network gate entry.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="ip">IP Address</Label>
-              <Input
-                id="ip"
-                placeholder="e.g., 192.168.1.1"
-                value={editIp}
-                onChange={(e) => setEditIp(e.target.value)}
-                disabled={updating}
-              />
-            </div>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="ip">Address</Label>
+            <Input
+              id="ip"
+              placeholder="e.g. 192.168.1.1"
+              className="font-mono rounded-xl"
+              value={editIp}
+              onChange={(e) => setEditIp(e.target.value)}
+              disabled={updating}
+            />
           </div>
           <DialogFooter>
             <Button
               variant="outline"
+              className="rounded-xl"
               onClick={() => {
                 setEditDialogOpen(false);
                 setIpToEdit(null);
@@ -482,17 +458,17 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
             </Button>
             <Button
               variant="primary"
+              className="rounded-xl"
               onClick={handleUpdateIp}
               disabled={updating || !editIp.trim()}
             >
               <Save className="h-4 w-4 me-1" />
-              {updating ? 'Updating...' : 'Update IP'}
+              {updating ? 'Saving…' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Add IP Dialog */}
       <DynamicAddIpDialog
         open={addDialogOpenState}
         onOpenChange={setAddDialogOpen}
@@ -500,13 +476,12 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
         isSubmitting={adding}
       />
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete IP Allowlist Entry</AlertDialogTitle>
+            <AlertDialogTitle>Remove address</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete IP &quot;{ipToDelete?.ip}&quot;? This action cannot be undone.
+              Remove &quot;{ipToDelete?.ip}&quot; from the network gate? This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -522,12 +497,12 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
               {deleting ? (
                 <>
                   <LoaderCircleIcon className="h-4 w-4 animate-spin me-1" />
-                  Deleting...
+                  Removing…
                 </>
               ) : (
                 <>
                   <Trash2 className="h-4 w-4 me-1" />
-                  Delete
+                  Remove
                 </>
               )}
             </AlertDialogAction>
@@ -537,4 +512,3 @@ export function UserIpAllowlistPageContent({ addDialogOpen, onAddDialogOpenChang
     </Fragment>
   );
 }
-

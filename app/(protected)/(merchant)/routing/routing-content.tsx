@@ -29,6 +29,7 @@ import { ContentLoader } from '@/components/common/content-loader';
 import type { Option } from '@/lib/types/common-types';
 import {
   getMerchantProfiles,
+  setActiveMerchantProfileId,
   type MerchantProfileListResponse,
 } from '@/lib/services/user/merchant-profile';
 import { useCursorPagination } from '@/lib/hooks/use-cursor-pagination';
@@ -185,10 +186,15 @@ export function UserRoutingPageContent() {
       const nextProfileId = (primary?.id ?? profileList[0]?.id)?.toString() || '';
       if (nextProfileId) {
         setSelectedProfileId(nextProfileId);
+        setActiveMerchantProfileId(nextProfileId);
         resetCursor();
       }
     }
   }, [profileList, selectedProfileId, resetCursor]);
+
+  useEffect(() => {
+    if (selectedProfileId) setActiveMerchantProfileId(selectedProfileId);
+  }, [selectedProfileId]);
 
   const headers: TableHeader<UserRouteRule>[] = useMemo(() => [
     { key: 'name', label: 'Route Name', sortable: true },
@@ -331,6 +337,7 @@ export function UserRoutingPageContent() {
                   value={selectedProfileId}
                   onChange={(val) => {
                     setSelectedProfileId(val);
+                    setActiveMerchantProfileId(val);
                     resetCursor();
                   }}
                   placeholder="Select profile (industry)"

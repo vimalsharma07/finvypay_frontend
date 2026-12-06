@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Network, Plus } from 'lucide-react';
+import { Shield, Plus } from 'lucide-react';
 import {
   Toolbar,
   ToolbarHeading,
@@ -13,11 +13,11 @@ import { PageSkeleton } from '@/components/ui/skeletons';
 import { Button } from '@/components/ui/button';
 
 const UserIpAllowlistPageContent = dynamic(
-  () => import('./ip-allowlist-content').then(mod => ({ default: mod.UserIpAllowlistPageContent })),
+  () => import('./ip-allowlist-content').then((mod) => ({ default: mod.UserIpAllowlistPageContent })),
   {
     loading: () => <PageSkeleton />,
     ssr: false,
-  }
+  },
 );
 
 export default function UserIpAllowlistPage() {
@@ -28,9 +28,9 @@ export default function UserIpAllowlistPage() {
       <Container>
         <Toolbar>
           <ToolbarHeading
-            title="Trusted IPs"
-            description="Allow only approved IPs to access your payment workspace"
-            icon={Network}
+            title="Network Gate"
+            description="Only listed addresses can reach your payment APIs"
+            icon={Shield}
           />
           <ToolbarActions>
             <Button
@@ -39,13 +39,15 @@ export default function UserIpAllowlistPage() {
               onClick={() => setAddDialogOpen(true)}
             >
               <Plus className="h-4 w-4" />
-              Add IP
+              Allow IP
             </Button>
           </ToolbarActions>
         </Toolbar>
       </Container>
-      <UserIpAllowlistPageContent addDialogOpen={addDialogOpen} onAddDialogOpenChange={setAddDialogOpen} />
+      <UserIpAllowlistPageContent
+        addDialogOpen={addDialogOpen}
+        onAddDialogOpenChange={setAddDialogOpen}
+      />
     </Fragment>
   );
 }
-

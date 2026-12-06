@@ -36,7 +36,7 @@ import {
 import { formatConnectorLabel } from '@/lib/utils/connector-display';
 import type { Option } from '@/lib/types/common-types';
 import { useAuth } from '@/hooks/use-auth';
-import { getUserProfileId } from '@/lib/services/user/merchant-profile';
+import { resolveUserProfileId } from '@/lib/services/user/merchant-profile';
 
 const CASCADING_TYPES = [
   { value: 'DECLINED', label: 'Declined Transactions' },
@@ -68,10 +68,8 @@ export function CascadingCreateContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const urlProfileId = searchParams.get('profileId');
-
-  const resolvedProfileId = getUserProfileId(urlProfileId, user);
-  const [profileId, setProfileId] = useState<string | null>(resolvedProfileId);
-  const [profileIdResolved, setProfileIdResolved] = useState(!!resolvedProfileId);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [profileIdResolved, setProfileIdResolved] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [acquirerAccounts, setAcquirerAccounts] = useState<UserAcquirerAccount[]>([]);
@@ -108,11 +106,18 @@ export function CascadingCreateContent() {
   const watchedPrimaryAccount = watch('merchantAcquirerAccountId');
 
   useEffect(() => {
-    if (profileIdResolved) return;
-    const resolved = getUserProfileId(urlProfileId, user);
-    if (resolved) setProfileId(resolved);
-    setProfileIdResolved(true);
-  }, [user, urlProfileId, profileIdResolved]);
+    let cancelled = false;
+    setProfileIdResolved(false);
+    (async () => {
+      const resolved = await resolveUserProfileId(urlProfileId, user);
+      if (cancelled) return;
+      setProfileId(resolved);
+      setProfileIdResolved(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, urlProfileId]);
 
   useEffect(() => {
     if (profileId) setValue('merchantProfileId', parseInt(profileId));

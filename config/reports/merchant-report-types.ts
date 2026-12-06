@@ -17,7 +17,7 @@ export interface MerchantReportTypeConfig {
   description: string;
 }
 
-/** Merchant side: Overall turnover, Transaction Summary, BIN-wise transaction only */
+/** Merchant side: turnover, payment snapshot, transactions report */
 export const MERCHANT_REPORT_TYPES: MerchantReportTypeConfig[] = [
   {
     slug: 'merchant-turnover',
@@ -33,9 +33,9 @@ export const MERCHANT_REPORT_TYPES: MerchantReportTypeConfig[] = [
   },
   {
     slug: 'bin-wise-transaction',
-    apiType: 'bin-wise-transaction-report',
-    title: 'BIN Pulse',
-    description: 'Break down activity by card BIN to spot issuer patterns',
+    apiType: 'transaction-summary-report',
+    title: 'Transactions Report',
+    description: 'Currency-wise success, decline, refund, and chargeback totals',
   },
 ];
 
