@@ -120,46 +120,41 @@ export interface MerchantProfileWithIndustry {
   };
 }
 
+const ACTIVE_MERCHANT_PROFILE_KEY = 'merchant_active_profile_id';
+
+/** Persist the profile the merchant is currently working in (list pages / header). */
+export function setActiveMerchantProfileId(profileId: string | number | null | undefined): void {
+  if (typeof window === 'undefined') return;
+  const id = profileId != null && String(profileId).trim() !== '' ? String(profileId) : '';
+  if (id) sessionStorage.setItem(ACTIVE_MERCHANT_PROFILE_KEY, id);
+  else sessionStorage.removeItem(ACTIVE_MERCHANT_PROFILE_KEY);
+}
+
+export function getActiveMerchantProfileId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return sessionStorage.getItem(ACTIVE_MERCHANT_PROFILE_KEY);
+}
+
 /**
- * Get the current merchant profile ID from URL params, user object, or localStorage
- * 
- * This utility function provides a centralized way to get the profile ID in user-facing components.
- * It follows this priority:
- * 1. URL search params (if provided)
- * 2. User's merchantProfiles (primary profile preferred, otherwise first profile)
- * 3. localStorage user data (same logic as above)
- * 
- * @param urlProfileId - Optional profile ID from URL search params
- * @param user - Optional user object from useAuth hook
- * @returns The profile ID as a string, or null if not found
- * 
- * @example
- * ```tsx
- * const { user } = useAuth();
- * const searchParams = useSearchParams();
- * const profileId = getUserProfileId(searchParams.get('profileId'), user);
- * ```
+ * Sync profile ID resolution for merchant pages.
+ * Priority: URL → session active profile → user.merchantProfiles → localStorage user
  */
 export function getUserProfileId(
   urlProfileId: string | null | undefined,
   user?: any
 ): string | null {
-  // Priority 1: Use profileId from URL if provided
-  if (urlProfileId) {
-    return urlProfileId;
-  }
+  if (urlProfileId) return urlProfileId;
 
-  // Priority 2: Try to get from user's merchant profiles
+  const active = getActiveMerchantProfileId();
+  if (active) return active;
+
   if (user?.merchantProfiles && Array.isArray(user.merchantProfiles) && user.merchantProfiles.length > 0) {
     const primaryProfile = user.merchantProfiles.find((p: MerchantProfileWithIndustry) => p?.isPrimary);
-    const selectedProfile: MerchantProfileWithIndustry | undefined = primaryProfile || user.merchantProfiles[0];
-    
-    if (selectedProfile?.id) {
-      return selectedProfile.id.toString();
-    }
+    const selectedProfile: MerchantProfileWithIndustry | undefined =
+      primaryProfile || user.merchantProfiles[0];
+    if (selectedProfile?.id) return selectedProfile.id.toString();
   }
 
-  // Priority 3: Fallback to localStorage
   if (typeof window !== 'undefined') {
     try {
       const raw = localStorage.getItem('user');
@@ -167,22 +162,51 @@ export function getUserProfileId(
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.merchantProfiles) && parsed.merchantProfiles.length > 0) {
           const primaryProfile = parsed.merchantProfiles.find(
-            (p: MerchantProfileWithIndustry) => p?.isPrimary
+            (p: MerchantProfileWithIndustry) => p?.isPrimary,
           );
-          const selectedProfile: MerchantProfileWithIndustry | undefined = 
+          const selectedProfile: MerchantProfileWithIndustry | undefined =
             primaryProfile || parsed.merchantProfiles[0];
-          
-          if (selectedProfile?.id) {
-            return selectedProfile.id.toString();
-          }
+          if (selectedProfile?.id) return selectedProfile.id.toString();
         }
       }
     } catch {
-      // Silently ignore parse errors
+      // ignore
     }
   }
 
-  // No profile ID found
+  return null;
+}
+
+/**
+ * Same as getUserProfileId, then falls back to GET /merchant/profile/merchant-profiles.
+ * Use on create/edit pages so profileId is available even when auth user has no embedded profiles.
+ */
+export async function resolveUserProfileId(
+  urlProfileId?: string | null,
+  user?: any,
+): Promise<string | null> {
+  const sync = getUserProfileId(urlProfileId, user);
+  if (sync) {
+    setActiveMerchantProfileId(sync);
+    return sync;
+  }
+
+  try {
+    const resp = await getMerchantProfiles();
+    const list = resp.data?.data;
+    if (resp.status === 200 && resp.data?.success && Array.isArray(list) && list.length > 0) {
+      const primary = list.find((p) => p.isPrimary);
+      const id = primary?.id ?? list[0]?.id;
+      if (id != null) {
+        const resolved = String(id);
+        setActiveMerchantProfileId(resolved);
+        return resolved;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
   return null;
 }
 

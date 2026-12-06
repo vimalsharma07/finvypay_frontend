@@ -20,7 +20,11 @@ import {
   UserCascadingRule,
   UserCascadingListResponse,
 } from '@/lib/services/user/cascading';
-import { getUserProfileId, getMerchantProfiles } from '@/lib/services/user/merchant-profile';
+import {
+  getUserProfileId,
+  getMerchantProfiles,
+  setActiveMerchantProfileId,
+} from '@/lib/services/user/merchant-profile';
 import { useAuth } from '@/hooks/use-auth';
 import { useCursorPagination } from '@/lib/hooks/use-cursor-pagination';
 import type { CursorPaginationMeta } from '@/lib/types/pagination';
@@ -105,6 +109,7 @@ export function UserCascadingPageContent() {
         const id = getUserProfileId(null, user);
         if (id) {
           setProfileId(id);
+          setActiveMerchantProfileId(id);
           setProfilesLoading(false);
           return;
         }
@@ -118,6 +123,7 @@ export function UserCascadingPageContent() {
               const primary = list.find((p: any) => p.isPrimary);
               const nextId = (primary?.id ?? list[0]?.id)?.toString() || null;
               setProfileId(nextId);
+              if (nextId) setActiveMerchantProfileId(nextId);
             }
           },
           onError: () => {

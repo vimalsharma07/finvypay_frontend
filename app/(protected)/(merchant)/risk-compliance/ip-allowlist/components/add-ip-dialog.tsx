@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -18,29 +17,28 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Plus, X } from 'lucide-react';
+import { Network, Plus, X } from 'lucide-react';
 
-// IP address validation regex
-const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+const IPV4 =
+  /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/;
 
-// Form schema
-const addIpSchema = z.object({
+const schema = z.object({
   ips: z
     .array(
-      z.string().min(1, 'IP address is required').refine(
-        (ip) => ipRegex.test(ip.trim()),
-        { message: 'Invalid IP address format' }
-      )
+      z
+        .string()
+        .trim()
+        .min(1, 'IPv4 required')
+        .refine((v) => IPV4.test(v), 'Enter a valid IPv4'),
     )
-    .min(1, 'At least one IP address is required'),
+    .min(1, 'Add at least one IPv4'),
 });
 
-type AddIpFormData = z.infer<typeof addIpSchema>;
+type FormValues = z.infer<typeof schema>;
 
 interface AddIpDialogProps {
   open: boolean;
@@ -55,86 +53,76 @@ export function AddIpDialog({
   onSubmit,
   isSubmitting = false,
 }: AddIpDialogProps) {
-  const form = useForm<AddIpFormData>({
-    resolver: zodResolver(addIpSchema),
-    defaultValues: {
-      ips: [''],
-    },
-    mode: 'onChange',
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { ips: [''] },
+    mode: 'onBlur',
   });
 
-  const ipFields = form.watch('ips');
+  const ips = form.watch('ips');
 
-  const handleSubmit = async (data: AddIpFormData) => {
-    // Filter out empty IPs and trim
-    const validIps = data.ips
-      .map((ip) => ip.trim())
-      .filter((ip) => ip.length > 0);
-    
-    await onSubmit(validIps);
-  };
-
-  const handleClose = (newOpen: boolean) => {
-    if (!newOpen && !isSubmitting) {
-      form.reset({ ips: [''] });
-    }
-    onOpenChange(newOpen);
-  };
-
-  const addIpField = () => {
-    form.setValue('ips', [...ipFields, '']);
-  };
-
-  const removeIpField = (index: number) => {
-    if (ipFields.length > 1) {
-      const newIps = ipFields.filter((_, i) => i !== index);
-      form.setValue('ips', newIps);
-    }
+  const close = (next: boolean) => {
+    if (!next && !isSubmitting) form.reset({ ips: [''] });
+    onOpenChange(next);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle>Add IP Addresses</DialogTitle>
-          <DialogDescription>
-            Add one or more IP addresses to your allowlist. You can add multiple IPs at once.
-          </DialogDescription>
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[420px]">
+        <DialogHeader className="space-y-2 border-b border-sky-100/80 bg-sky-50/60 px-5 py-4 dark:border-sky-900/40 dark:bg-sky-950/30">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-300">
+              <Network className="h-4 w-4" />
+            </span>
+            <div>
+              <DialogTitle className="text-base">Add to gate</DialogTitle>
+              <DialogDescription className="text-xs">
+                New IPs land in Pending until reviewed.
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        <DialogBody>
+
+        <DialogBody className="px-5 py-4">
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-              <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2">
-                {ipFields.map((_, index) => (
+            <form
+              id="add-ip-gate-form"
+              onSubmit={form.handleSubmit(async (data) => {
+                await onSubmit(data.ips.map((ip) => ip.trim()).filter(Boolean));
+              })}
+              className="space-y-3"
+            >
+              <p className="text-xs font-medium text-slate-500">IPv4 list</p>
+              <div className="max-h-[280px] space-y-2 overflow-y-auto">
+                {ips.map((_, index) => (
                   <FormField
                     key={index}
                     control={form.control}
                     name={`ips.${index}`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className={index === 0 ? '' : 'sr-only'}>
-                          {index === 0 && (
-                            <>
-                              IP Addresses <span className="text-destructive">*</span>
-                            </>
-                          )}
-                        </FormLabel>
                         <FormControl>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5">
                             <Input
-                              placeholder="e.g., 192.168.1.1"
-                              className="font-mono"
+                              placeholder="192.168.0.1"
+                              className="h-10 rounded-xl border-sky-200/70 font-mono text-sm focus-visible:border-sky-400/60 focus-visible:ring-sky-400/20"
                               disabled={isSubmitting}
                               {...field}
                             />
-                            {ipFields.length > 1 && (
+                            {ips.length > 1 && (
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="h-9 w-9 shrink-0"
-                                onClick={() => removeIpField(index)}
+                                className="h-10 w-10 shrink-0 rounded-xl text-slate-400 hover:text-rose-600"
+                                onClick={() =>
+                                  form.setValue(
+                                    'ips',
+                                    ips.filter((_, i) => i !== index),
+                                  )
+                                }
                                 disabled={isSubmitting}
+                                aria-label="Remove IP"
                               >
                                 <X className="h-4 w-4" />
                               </Button>
@@ -148,41 +136,40 @@ export function AddIpDialog({
                 ))}
               </div>
 
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                onClick={addIpField}
+                className="text-sm font-medium text-sky-600 hover:text-sky-700 disabled:opacity-50 dark:text-sky-400"
+                onClick={() => form.setValue('ips', [...ips, ''])}
                 disabled={isSubmitting}
-                className="w-full"
               >
-                <Plus className="h-4 w-4 mr-1" />
-                Add Another IP
-              </Button>
+                + Add more
+              </button>
             </form>
           </Form>
         </DialogBody>
-        <DialogFooter>
+
+        <DialogFooter className="gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/40">
           <Button
             type="button"
             variant="outline"
-            onClick={() => handleClose(false)}
+            className="rounded-xl"
+            onClick={() => close(false)}
             disabled={isSubmitting}
           >
-            <X className="h-4 w-4" />
-            Cancel
+            Dismiss
           </Button>
           <Button
-            type="button"
+            type="submit"
+            form="add-ip-gate-form"
             variant="primary"
-            onClick={form.handleSubmit(handleSubmit)}
+            className="rounded-xl shadow-sm shadow-sky-500/20"
             disabled={isSubmitting}
           >
             <Plus className="h-4 w-4" />
-            {isSubmitting ? 'Adding...' : 'Add IP Addresses'}
+            {isSubmitting ? 'Saving…' : 'Save to gate'}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-
