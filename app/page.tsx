@@ -2,11 +2,10 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { ScreenLoader } from '@/components/common/screen-loader';
 
 /**
- * Frontend Root Page
- * 
- * Redirects directly to signin page
+ * Frontend Root Page — soft boot loader, then sign in.
  */
 export default function HomePage() {
   const router = useRouter();
@@ -15,12 +14,5 @@ export default function HomePage() {
     router.replace('/signin');
   }, [router]);
 
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="text-center space-y-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
-        <p className="text-sm text-muted-foreground">Redirecting to sign in...</p>
-      </div>
-    </div>
-  );
+  return <ScreenLoader label="Preparing workspace" />;
 }

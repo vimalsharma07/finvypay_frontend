@@ -266,7 +266,17 @@ export function AffiliateTransactionsPageContent({
 
   return (
     <Fragment>
-      <Container>
+      <Container className="pt-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50/50 px-4 py-3 dark:border-sky-900/40 dark:bg-sky-950/20">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Payments from your merchant partners.
+          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+            <span className="size-1.5 rounded-full bg-sky-400" />
+            Live feed
+          </span>
+        </div>
+
         <DataGrid
           table={table}
           recordCount={filteredData.length}
@@ -280,7 +290,7 @@ export function AffiliateTransactionsPageContent({
                 <SearchInput
                   value={searchQuery}
                   onChange={setSearchQuery}
-                  placeholder=""
+                  placeholder="Search merchant, email, or reference..."
                 />
               </CardHeading>
             </CardHeader>
