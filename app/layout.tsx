@@ -1,5 +1,5 @@
 import { ReactNode, Suspense } from 'react';
-import { Inter } from 'next/font/google';
+import { Libre_Franklin } from 'next/font/google';
 import { cn } from '@/lib/utils';
 import { SettingsProvider } from '@/providers/settings-provider';
 import { TooltipsProvider } from '@/providers/tooltips-provider';
@@ -11,11 +11,13 @@ import { ModulesProvider } from '@/providers/modules-provider';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemeProvider } from '@/providers/theme-provider';
 
-const inter = Inter({
+/** London-style grotesque — clearer, more editorial than Inter */
+const portalFont = Libre_Franklin({
   subsets: ['latin'],
-  display: 'swap', // Prevent invisible text during font load
+  display: 'swap',
   preload: true,
-  variable: '--font-inter',
+  variable: '--font-portal',
+  weight: ['300', '400', '500', '600', '700'],
 });
 
 import '@/css/styles.css';
@@ -37,10 +39,10 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html className={cn('h-full', inter.variable, inter.className)} suppressHydrationWarning>
+    <html className={cn('h-full', portalFont.variable, portalFont.className)} suppressHydrationWarning>
       <body
         className={cn(
-          'antialiased flex h-full text-base text-foreground bg-background',
+          'antialiased flex h-full text-base tracking-[-0.01em] text-foreground bg-background',
         )}
       >
         <QueryProvider>
