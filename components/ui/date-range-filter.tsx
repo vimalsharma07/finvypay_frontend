@@ -97,24 +97,24 @@ export function DateRangeFilter({
           size={size}
           disabled={disabled}
           className={cn(
-            'justify-start text-left font-normal bg-background border-border hover:bg-muted/50 hover:border-primary/30 transition-colors',
+            'justify-start text-left font-normal bg-background border-border hover:bg-sky-50/70 hover:border-sky-300 transition-colors',
             triggerClassName ?? 'min-w-[260px] sm:w-[300px]',
             className
           )}
         >
-          <CalendarDays className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+          <CalendarDays className="mr-2 h-4 w-4 shrink-0 text-sky-500" />
           <span className={cn(!value?.from && 'text-muted-foreground')}>
             {displayText}
           </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-auto p-0 border-border bg-popover shadow-lg rounded-lg overflow-hidden"
+        className="w-auto p-0 border-border bg-popover shadow-md rounded-xl overflow-hidden"
         align="end"
         sideOffset={8}
       >
-        <div className="p-3 border-b border-border bg-muted/30">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+        <div className="p-3 border-b border-border bg-sky-50/50">
+          <p className="text-xs font-medium text-sky-700/80 uppercase tracking-wider">
             Select date range
           </p>
           {tempRange?.from && (
@@ -153,7 +153,7 @@ export function DateRangeFilter({
             size="sm"
             onClick={handleApply}
             disabled={!hasValidRange}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            className="bg-sky-500 text-white hover:bg-sky-600"
           >
             Apply
           </Button>
